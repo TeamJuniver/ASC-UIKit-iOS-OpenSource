@@ -28,3 +28,27 @@ extension AmityCommunityMember {
         return communityRoles.contains { $0 == .moderator || $0 == .communityModerator }
     }
 }
+
+
+enum GlobalUserRole: String {
+  case superModerator = "super-moderator"
+  case user
+  case communityModerator = "community-moderator"
+  case globalAdmin = "global-admin"
+  case moderator
+  case channelModerator = "channel-moderator"
+
+  var isModeratorRole: Bool {
+    switch self {
+    case .user: false
+    default: true
+    }
+  }
+}
+
+extension AmityUser {
+  var isGlobalModerator: Bool {
+    let globalUserRoles = self.roles.map { GlobalUserRole(rawValue: $0) ?? .user }
+    return globalUserRoles.contains { $0.isModeratorRole }
+  }
+}

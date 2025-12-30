@@ -38,7 +38,10 @@ public class CommunityProfileViewModel: ObservableObject {
 
     @Published var joinStatus: CommunityJoinState = .notJoined
     @Published var joinRequest: AmityJoinRequest?
-    
+
+    private let userManager = UserManager()
+    @Published private(set) var supportedPostTypes: [PostMenuType] = [.post]
+
     private let communityManger = CommunityManager()
     private let storyManager = StoryManager()
     private let communityId: String
@@ -71,6 +74,23 @@ public class CommunityProfileViewModel: ObservableObject {
         loadCommunity()
         loadStories()
         loadPinnedFeed()
+
+        if let uid = AmityUIKit4Manager.client.currentUserId {
+          userManager.getUser(withId: uid)
+            .$snapshot
+            .compactMap { $0 }
+            .map {
+              $0.isGlobalModerator
+            }
+            .map {
+              if $0 {
+                return PostMenuType.allCases
+              } else {
+                return [PostMenuType.post]
+              }
+            }
+            .assign(to: &$supportedPostTypes)
+        }
     }
     
     /// We fetch associated data with this community.

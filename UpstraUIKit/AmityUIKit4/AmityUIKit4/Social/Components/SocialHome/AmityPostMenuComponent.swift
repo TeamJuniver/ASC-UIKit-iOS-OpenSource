@@ -19,12 +19,35 @@ enum PostMenuType: String, CaseIterable, Identifiable {
     case clip = "Clip"
 }
 
+@MainActor
+final class AmityCreatePostMenuComponentViewModel: ObservableObject {
+  private let userManager = UserManager()
+  @Published private(set) var postTypes: [PostMenuType] = [.post]
+  @Published private(set) var isModerator: Bool = false
+
+  init() {
+    if let uid = AmityUIKit4Manager.client.currentUserId {
+      userManager.getUser(withId: uid)
+        .$snapshot
+        .compactMap { $0 }
+        .map {
+          $0.isGlobalModerator
+        }
+        .assign(to: &$isModerator)
+
+      $isModerator
+        .map { $0 ? PostMenuType.allCases : [.post] }
+        .assign(to: &$postTypes)
+    }
+  }
+}
+
 public struct AmityCreatePostMenuComponent: AmityComponentView {
     @EnvironmentObject public var host: AmitySwiftUIHostWrapper
-    
+    @ObservedObject private var viewModel: AmityCreatePostMenuComponentViewModel = .init()
+
     public var pageId: PageId?
-    private let postTypes: [PostMenuType] = PostMenuType.allCases
-    
+
     @StateObject private var viewConfig: AmityViewConfigController
     @Binding private var isPresented: Bool
     
@@ -65,7 +88,7 @@ public struct AmityCreatePostMenuComponent: AmityComponentView {
     @ViewBuilder
     private func getMenuView() -> some View {
         VStack(spacing: 24) {
-            ForEach(postTypes) { type in
+            ForEach(viewModel.postTypes) { type in
                 switch type {
                 case .post:
                     let createPostButton = viewConfig.getConfig(elementId: .createPostButton, key: "image", of: String.self) ?? ""

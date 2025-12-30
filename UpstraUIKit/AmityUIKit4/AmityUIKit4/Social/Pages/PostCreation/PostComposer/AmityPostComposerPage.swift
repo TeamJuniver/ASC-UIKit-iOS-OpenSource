@@ -232,62 +232,64 @@ public struct AmityPostComposerPage: AmityPageView {
                 .isHidden(viewModel.mentionedUsers.count == 0, remove: true)
                 
                 // Media Attatchment View
+              if viewModel.isModerator {
                 VStack(spacing: 5) {
-                    BottomSheetDragIndicator()
-                        .foregroundColor(Color(viewConfig.theme.baseColorShade3))
-                    
-                    if showSmallComponent {
-                        AmityMediaAttachmentComponent(
-                            viewModel: mediaAttatchmentViewModel, pageId: id)
-                    } else {
-                        AmityDetailedMediaAttachmentComponent(
-                            viewModel: mediaAttatchmentViewModel, pageId: id)
-                    }
+                  BottomSheetDragIndicator()
+                    .foregroundColor(Color(viewConfig.theme.baseColorShade3))
+                  
+                  if showSmallComponent {
+                    AmityMediaAttachmentComponent(
+                      viewModel: mediaAttatchmentViewModel, pageId: id)
+                  } else {
+                    AmityDetailedMediaAttachmentComponent(
+                      viewModel: mediaAttatchmentViewModel, pageId: id)
+                  }
                 }
                 .onReceive(keyboardPublisher) { keyboardEvent in
-                    withAnimation(.bouncy(duration: 0.15)) {
-                        if (keyboardEvent.isAppeared) {
-                            showSmallComponent = true
-                        }
+                  withAnimation(.bouncy(duration: 0.15)) {
+                    if (keyboardEvent.isAppeared) {
+                      showSmallComponent = true
                     }
+                  }
                 }
                 .background(Color(viewConfig.theme.backgroundColor))
                 .clipShape(RoundedCorner(radius: 20, corners: [.topLeft, .topRight]))
                 .shadow(color: Color(.sRGBLinear, white: 0, opacity: 0.1), radius: 0.5, y: -2)
                 .offset(y: mediaAttatchmentComponentYOffset)
                 .gesture(
-                    DragGesture()
-                        .onChanged { gesture in
-                            withAnimation(.bouncy(duration: 0.15)) {
-                                /// Detail Component is shown at first.
-                                /// Drag down - change offset of detail component
-                                /// Drag up - change small to detail component
-                                if showSmallComponent {
-                                    mediaAttatchmentComponentYOffset =
-                                    gesture.translation.height < 0 ? -5 : 0
-                                } else {
-                                    mediaAttatchmentComponentYOffset =
-                                    gesture.translation.height > 0
-                                    ? gesture.translation.height : 0
-                                }
-                            }
+                  DragGesture()
+                    .onChanged { gesture in
+                      withAnimation(.bouncy(duration: 0.15)) {
+                        /// Detail Component is shown at first.
+                        /// Drag down - change offset of detail component
+                        /// Drag up - change small to detail component
+                        if showSmallComponent {
+                          mediaAttatchmentComponentYOffset =
+                          gesture.translation.height < 0 ? -5 : 0
+                        } else {
+                          mediaAttatchmentComponentYOffset =
+                          gesture.translation.height > 0
+                          ? gesture.translation.height : 0
                         }
-                        .onEnded { gesture in
-                            withAnimation(.bouncy(duration: 0.15)) {
-                                if mediaAttatchmentComponentYOffset > 100
-                                    || mediaAttatchmentComponentYOffset < 0
-                                {
-                                    showSmallComponent.toggle()
-                                    mediaAttatchmentComponentYOffset = 0
-                                } else {
-                                    mediaAttatchmentComponentYOffset = 0
-                                }
-                                
-                                hideKeyboard()
-                            }
+                      }
+                    }
+                    .onEnded { gesture in
+                      withAnimation(.bouncy(duration: 0.15)) {
+                        if mediaAttatchmentComponentYOffset > 100
+                            || mediaAttatchmentComponentYOffset < 0
+                        {
+                          showSmallComponent.toggle()
+                          mediaAttatchmentComponentYOffset = 0
+                        } else {
+                          mediaAttatchmentComponentYOffset = 0
                         }
+                        
+                        hideKeyboard()
+                      }
+                    }
                 )
                 .isHidden(viewModel.isInClipComposerMode)
+              }
             }
         }
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())

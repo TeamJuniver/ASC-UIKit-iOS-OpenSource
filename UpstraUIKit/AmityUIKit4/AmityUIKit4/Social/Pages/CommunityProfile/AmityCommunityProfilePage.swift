@@ -10,7 +10,7 @@ import AmitySDK
 
 public struct AmityCommunityProfilePage: AmityPageView {
     @EnvironmentObject public var host: AmitySwiftUIHostWrapper
-    
+
     public let communityId: String
     
     @State private var showCreateBottomSheet = false
@@ -339,49 +339,59 @@ extension AmityCommunityProfilePage {
         .padding(.bottom, 8)
         .bottomSheet(isShowing: $showCreateBottomSheet, height: .contentSize, backgroundColor: Color(viewConfig.theme.backgroundColor)) {
             VStack(spacing: 0) {
+              if viewModel.supportedPostTypes.contains(.post) {
                 BottomSheetItemView(icon: AmityIcon.createPostMenuIcon.imageResource, text: AmityLocalizedStringSet.Social.createPostBottomSheetTitle.localizedString)
-                    .onTapGesture {
-                        showCreateBottomSheet.toggle()
-                        host.controller?.dismiss(animated: false)
-                        let context = AmityCommunityProfilePageBehavior.Context(page: self)
-                        AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToPostComposerPage(context: context, community: viewModel.community)
-                    }
-                
+                  .onTapGesture {
+                    showCreateBottomSheet.toggle()
+                    host.controller?.dismiss(animated: false)
+                    let context = AmityCommunityProfilePageBehavior.Context(page: self)
+                    AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToPostComposerPage(context: context, community: viewModel.community)
+                  }
+              }
+
+              if viewModel.supportedPostTypes.contains(.poll) {
                 BottomSheetItemView(icon: AmityIcon.createPollMenuIcon.imageResource, text: AmityLocalizedStringSet.Social.pollLabel.localizedString, iconSize: CGSize(width: 20, height: 20))
-                    .onTapGesture {
-                        showCreateBottomSheet.toggle()
-                        host.controller?.dismiss(animated: false)
-                        
-                        showPollSelectionView.toggle()
-                    }
-                
+                  .onTapGesture {
+                    showCreateBottomSheet.toggle()
+                    host.controller?.dismiss(animated: false)
+
+                    showPollSelectionView.toggle()
+                  }
+              }
+
+              if viewModel.supportedPostTypes.contains(.liveStream) {
                 BottomSheetItemView(icon: AmityIcon.createLivestreamMenuIcon.imageResource, text: AmityLocalizedStringSet.Social.liveStreamLabel.localizedString, iconSize: CGSize(width: 20, height: 20))
-                    .onTapGesture {
-                        showCreateBottomSheet.toggle()
-                        host.controller?.dismiss(animated: false)
-                        
-                        let context = AmityCommunityProfilePageBehavior.Context(page: self)
-                        AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToLivestreamPostComposerPage(context: context, community: viewModel.community)
-                    }
-                
+                  .onTapGesture {
+                    showCreateBottomSheet.toggle()
+                    host.controller?.dismiss(animated: false)
+
+                    let context = AmityCommunityProfilePageBehavior.Context(page: self)
+                    AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToLivestreamPostComposerPage(context: context, community: viewModel.community)
+                  }
+              }
+
                 // Story
                 if viewModel.hasStoryManagePermission {
+                  if viewModel.supportedPostTypes.contains(.story) {
                     BottomSheetItemView(icon: AmityIcon.createStoryMenuIcon.imageResource, text: AmityLocalizedStringSet.Social.createStoryBottomSheetTitle.localizedString)
-                        .onTapGesture {
-                            showCreateBottomSheet.toggle()
-                            host.controller?.dismiss(animated: false)
-                            let context = AmityCommunityProfilePageBehavior.Context(page: self)
-                            AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToCreateStoryPage(context: context, community: viewModel.community)
-                        }
-                }
-                
-                BottomSheetItemView(icon: AmityIcon.createClipMenuIcon.imageResource, text: "Clip", iconSize: CGSize(width: 20, height: 20))
-                    .onTapGesture {
+                      .onTapGesture {
                         showCreateBottomSheet.toggle()
                         host.controller?.dismiss(animated: false)
                         let context = AmityCommunityProfilePageBehavior.Context(page: self)
-                        AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToClipComposerPage(context: context, community: viewModel.community)
-                    }
+                        AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToCreateStoryPage(context: context, community: viewModel.community)
+                      }
+                  }
+                }
+
+              if viewModel.supportedPostTypes.contains(.clip) {
+                BottomSheetItemView(icon: AmityIcon.createClipMenuIcon.imageResource, text: "Clip", iconSize: CGSize(width: 20, height: 20))
+                  .onTapGesture {
+                    showCreateBottomSheet.toggle()
+                    host.controller?.dismiss(animated: false)
+                    let context = AmityCommunityProfilePageBehavior.Context(page: self)
+                    AmityUIKitManagerInternal.shared.behavior.communityProfilePageBehavior?.goToClipComposerPage(context: context, community: viewModel.community)
+                  }
+              }
             }
             .padding(.bottom, 32)
         }

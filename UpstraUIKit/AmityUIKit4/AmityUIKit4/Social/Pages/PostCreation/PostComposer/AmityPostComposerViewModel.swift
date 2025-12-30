@@ -31,7 +31,10 @@ class AmityPostComposerViewModel: ObservableObject {
     private let originalPostText: String
     private let originalPostTitle: String
     private let originalMedias: [AmityMedia]
-    
+
+    private let userManager = UserManager()
+    @Published private(set) var isModerator: Bool = false
+
     var isInCreateMode: Bool {
         switch mode {
         case .create, .createClip:
@@ -65,6 +68,14 @@ class AmityPostComposerViewModel: ObservableObject {
         if let communityId = targetId , targetType == .community {
             self.loadTargetCommunity(id: communityId)
         }
+
+      if let uid = AmityUIKit4Manager.client.currentUserId {
+        userManager.getUser(withId: uid)
+          .$snapshot
+          .compactMap { $0 }
+          .map { $0.isGlobalModerator }
+          .assign(to: &$isModerator)
+      }
     }
 
     // Edit mode

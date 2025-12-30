@@ -74,3 +74,5 @@ fastlane/test_output
 /.DS_Store
 *.xcuserstate
 *.xcbkptlist
+UpstraUIKit/AmityUIKit.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+UpstraUIKit/AmityUIKit.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
