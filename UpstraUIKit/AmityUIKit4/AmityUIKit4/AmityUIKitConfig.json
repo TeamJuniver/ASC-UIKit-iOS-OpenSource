@@ -31,7 +31,9 @@
         }
     },
     "excludes": [
-        
+      "social_home_page/empty_newsfeed/create_community_button",
+      "social_home_page/empty_newsfeed/explore_communitties_button",
+      "social_home_page/empty_newsfeed/description"
     ],
     "feature_flags": {
         "post": {

@@ -36,7 +36,7 @@ public struct AmityCommunitySettingPage: AmityPageView {
                 let editProfileText = viewConfig.getText(elementId: .editProfile) ?? AmityLocalizedStringSet.Social.communitySettingEditProfile.localizedString
                 getItemView(AmityIcon.penIcon.getImageResource(), editProfileText)
                     .onTapGesture {
-                        AmityUIKitManagerInternal.shared.behavior.communitySettingPageBehavior?.goToEditCommunityPage(getPageBehaviorContext())
+//                        AmityUIKitManagerInternal.shared.behavior.communitySettingPageBehavior?.goToEditCommunityPage(getPageBehaviorContext())
                     }
                     .isHidden(viewConfig.isHidden(elementId: .editProfile))
                     .accessibilityIdentifier(AccessibilityID.Social.CommunitySettings.editProfile)

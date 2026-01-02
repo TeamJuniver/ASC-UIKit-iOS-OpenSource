@@ -411,12 +411,13 @@ final class AmityUIKitManagerInternal: NSObject {
     func registerDeviceForPushNotification(_ deviceToken: String, completion: AmityRequestCompletion? = nil) {
         // It's possible that `deviceToken` can be changed while user is logging in.
         // To prevent user from registering notification twice, we will revoke the current one before register new one.
+
         Task { @MainActor in
             do {
                 await revokeDeviceTokens()
                 
                 let success = try await client.registerPushNotification(withDeviceToken: deviceToken)
-                
+
                 if success, let currentUserId = _client?.currentUserId {
                     // if register device successfully, binds device token to user id.
                     notificationTokenMap[currentUserId] = deviceToken
@@ -448,7 +449,6 @@ final class AmityUIKitManagerInternal: NSObject {
     
     @MainActor
     private func revokeDeviceTokens() async {
-        
         await withThrowingTaskGroup(of: Bool.self, body: { group in
             for (userId, _) in notificationTokenMap {
                 group.addTask {

@@ -29,10 +29,10 @@ struct ClipFeedEmptyStateView: View {
                 Text("Your feed is empty")
                     .applyTextStyle(.titleBold(Color.white))
                     .padding(.top, 16)
-                
-                Text("Find community or create your own. ")
-                    .applyTextStyle(.caption(.white))
-                    .padding(.top, 8)
+
+//                Text("Find community or create your own.")
+//                    .applyTextStyle(.caption(.white))
+//                    .padding(.top, 8)
                 
                 Button {
                     onTapAction?(.exploreCommunity)
@@ -45,7 +45,7 @@ struct ClipFeedEmptyStateView: View {
                             .frame(width: 20, height: 20)
                             .foregroundColor(.white)
                         
-                        Text("Explore community")
+                        Text("Explore communities")
                             .applyTextStyle(.bodyBold(Color.white))
                     }
                 }
@@ -53,13 +53,13 @@ struct ClipFeedEmptyStateView: View {
                 .foregroundColor(.white)
                 .buttonStyle(AmityLineButtonStyle(viewConfig: viewConfig, size: .compact, vPadding: 10, borderColor: .white))
                 
-                Button {
-                    onTapAction?(.createCommunity)
-                } label: {
-                    Text("Create community")
-                        .applyTextStyle(.bodyBold(Color.white))
-                        .padding(.bottom, 16)
-                }
+//                Button {
+//                    onTapAction?(.createCommunity)
+//                } label: {
+//                    Text("Create community")
+//                        .applyTextStyle(.bodyBold(Color.white))
+//                        .padding(.bottom, 16)
+//                }
             }
         }
     }

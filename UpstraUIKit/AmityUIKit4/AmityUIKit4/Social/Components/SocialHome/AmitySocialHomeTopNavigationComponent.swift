@@ -75,13 +75,17 @@ public struct AmitySocialHomeTopNavigationComponent: AmityComponentView {
             // Add Button
             if selectedTab != .explore && !AmityUIKitManagerInternal.shared.isGuestUser {
                 TopNavigationIconButton(elementId: .postCreationButton) {
-                    if selectedTab == .myCommunities {
-                        goToCommunitySetupPage()
-                    } else {
-                        withoutAnimation {
-                            showPostCreationMenu.toggle()
-                        }
-                    }
+                  withoutAnimation {
+                      showPostCreationMenu.toggle()
+                  }
+                  
+//                    if selectedTab == .myCommunities {
+//                        goToCommunitySetupPage()
+//                    } else {
+//                        withoutAnimation {
+//                            showPostCreationMenu.toggle()
+//                        }
+//                    }
                 }
                 .fullScreenCover(isPresented: $showPostCreationMenu) {
                     AmityCreatePostMenuComponent(isPresented: $showPostCreationMenu, pageId: pageId)

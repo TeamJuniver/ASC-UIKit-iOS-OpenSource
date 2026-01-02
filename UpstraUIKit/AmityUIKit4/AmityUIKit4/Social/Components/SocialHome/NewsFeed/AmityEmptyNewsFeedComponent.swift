@@ -65,7 +65,7 @@ public struct AmityEmptyNewsFeedComponent: AmityComponentView {
             }
             .isHidden(viewConfig.isHidden(elementId: .exploreCommunittiesButton))
             .accessibilityIdentifier(AccessibilityID.Social.EmptyNewsFeed.exploreCommunittiesButton)
-            
+
             let createCommunityButtonText = viewConfig.getConfig(elementId: .createCommunityButton, key: "text", of: String.self) ?? ""
             Text(createCommunityButtonText)
                 .applyTextStyle(.body(Color(viewConfig.theme.primaryColor)))

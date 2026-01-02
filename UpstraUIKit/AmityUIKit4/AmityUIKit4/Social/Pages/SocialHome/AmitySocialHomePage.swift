@@ -54,12 +54,12 @@ public struct AmitySocialHomePage: AmityPageView {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                                 self.viewModel.selectedTab = .explore
                             }
-                        case .createCommunity:
-                            self.host.controller?.navigationController?.popViewController(animated: false)
-                            
-                            let page = AmityCommunitySetupPage(mode: .create)
-                            let vc = AmitySwiftUIHostingController(rootView: page)
-                            host.controller?.navigationController?.pushViewController(vc, animation: .presentation)
+//                        case .createCommunity:
+//                            self.host.controller?.navigationController?.popViewController(animated: false)
+//                            
+//                            let page = AmityCommunitySetupPage(mode: .create)
+//                            let vc = AmitySwiftUIHostingController(rootView: page)
+//                            host.controller?.navigationController?.pushViewController(vc, animation: .presentation)
                         default:
                             break
                         }
