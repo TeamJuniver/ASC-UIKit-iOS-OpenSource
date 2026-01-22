@@ -309,7 +309,7 @@ public struct AmityCommentView: View {
                 .resizable()
                 .frame(width: 12, height: 12)
                 .padding(.leading, 6)
-            Text("Moderator")
+            Text("Juniver Team")
                 .applyTextStyle(.captionSmall(Color(viewConfig.theme.primaryColor)))
                 .padding(.trailing, 6)
         }
