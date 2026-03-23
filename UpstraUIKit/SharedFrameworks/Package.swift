@@ -23,28 +23,28 @@ let package = Package(
             dependencies: []),
         .binaryTarget(
                     name: "AmitySDK",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.1/AmitySDK.xcframework.zip",
-                    checksum: "bda8992304173088bee03b4ed5f07648fa31c16caab4e9d8197531aac4fb8ec9"
+                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmitySDK.xcframework.zip",
+                    checksum: "31b77b5542830ee0e56fc938f0139b73b412ff02db8b6ac02e9c2381d90f8edf"
                 ),
         .binaryTarget(
                     name: "Realm",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.1/Realm.xcframework.zip",
-                    checksum: "e648b4f050073baf0109926d48bfc7f02ff5f798d7a3f111ae2fce89e2995d1a"
+                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/Realm.xcframework.zip",
+                    checksum: "a61811fd0ef6bbd2f94cb8a0bc41e56eff52507b84fd760b7e3ee5e48e62d0d5"
                 ),
          .binaryTarget(
                     name: "RealmSwift",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.1/RealmSwift.xcframework.zip",
-                    checksum: "a622f095eab2faf3edd9b150fd0d0093411f2fa6442c27673f7473333bf242fc"
+                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/RealmSwift.xcframework.zip",
+                    checksum: "428f69c9f1f4e7ca4eabf043b4eb8159d3d7e49bed0161f197883235b7caa9e8"
                 ),
         .binaryTarget(
                     name: "AmityLiveVideoBroadcastKit",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.1/AmityLiveVideoBroadcastKit.xcframework.zip",
-                    checksum: "99257ffdb2a811e5981078cb035124a101bc5ac6dc7fff22ef9e61dd6e577ade"
+                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmityLiveVideoBroadcastKit.xcframework.zip",
+                    checksum: "dcba919a12a71894a5358984f157a4057ebcef0356396c09f0a0b6b826282add"
                 ),
         .binaryTarget(
                     name: "AmityVideoPlayerKit",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.1/AmityVideoPlayerKit.xcframework.zip",
-                    checksum: "786484ffb4c2515d1d1e5cb5b410287d9b5d782dd7808d1c14e90fd4aa1940af"
+                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmityVideoPlayerKit.xcframework.zip",
+                    checksum: "0b60677170140c26bdee9af97f2ee574bde1b8d33c889088551c811b4a38d5da"
                 ),
         .binaryTarget(
                     name: "MobileVLCKit",
