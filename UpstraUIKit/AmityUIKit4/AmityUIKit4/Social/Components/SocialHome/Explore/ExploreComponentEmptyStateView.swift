@@ -45,34 +45,35 @@ struct ExploreComponentEmptyStateView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
                 
-                Button {
-                    ImpactFeedbackGenerator.impactFeedback(style: .medium)
+                // Juniver: create-community button hidden; users must not create communities.
+//                Button {
+//                    ImpactFeedbackGenerator.impactFeedback(style: .medium)
                     
-                    action?()
-                } label: {
-                    HStack(spacing: 0) {
-                        Image(AmityIcon.plusIcon.imageResource)
-                            .resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .frame(width: 16, height: 16)
-                            .foregroundColor(Color(.white))
+//                    action?()
+//                } label: {
+//                    HStack(spacing: 0) {
+//                        Image(AmityIcon.plusIcon.imageResource)
+//                            .resizable()
+//                            .renderingMode(.template)
+//                            .scaledToFit()
+//                            .frame(width: 16, height: 16)
+//                            .foregroundColor(Color(.white))
                         
-                        Text(AmityLocalizedStringSet.Social.communitySetupCreateButton.localizedString)
-                            .font(.body)
-                            .fontWeight(.semibold)
-                            .foregroundColor(Color(.white))
-                            .padding(.horizontal, 4)
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .frame(height: 40)
-                .background(Color(viewConfig.theme.primaryColor))
-                .cornerRadius(8, corners: .allCorners)
-                .padding(.top, 16)
+//                        Text(AmityLocalizedStringSet.Social.communitySetupCreateButton.localizedString)
+//                            .font(.body)
+//                            .fontWeight(.semibold)
+//                            .foregroundColor(Color(.white))
+//                            .padding(.horizontal, 4)
+//                    }
+//                    .padding(.horizontal, 24)
+//                    .padding(.vertical, 6)
+//                    .contentShape(Rectangle())
+//                }
+//                .buttonStyle(.plain)
+//                .frame(height: 40)
+//                .background(Color(viewConfig.theme.primaryColor))
+//                .cornerRadius(8, corners: .allCorners)
+//                .padding(.top, 16)
             }
         }
     }

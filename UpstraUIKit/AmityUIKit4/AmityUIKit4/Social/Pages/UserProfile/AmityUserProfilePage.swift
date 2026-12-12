@@ -101,10 +101,13 @@ public struct AmityUserProfilePage: AmityPageView {
                 // The feed is visible only below the navigation bar and sticky tabs above the scroll view.
                 .limitsFeedAutoPlayViewport(.top)
                 
-                if let user = viewModel.user {
-                    createPostView
-                        .isHidden(!user.isCurrentUser)
-                }
+                // Juniver: floating create-post button hidden on user profiles (was
+                // `user_profile_page/*/create_post_button` in excludes up to 4.16.7;
+                // in 4.35.1 that id only hides the "Post" item inside this button's sheet).
+//                if let user = viewModel.user {
+//                    createPostView
+//                        .isHidden(!user.isCurrentUser)
+//                }
             }
             .coordinateSpace(name: "scroll")
             .onPreferenceChange(ScrollOffsetKey.self) { offsetY in

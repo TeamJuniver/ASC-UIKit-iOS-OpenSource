@@ -109,7 +109,9 @@
     "excludes": [
       "social_home_page/empty_newsfeed/create_community_button",
       "social_home_page/empty_newsfeed/explore_communities_button",
-      "social_home_page/empty_newsfeed/description"
+      "social_home_page/empty_newsfeed/description",
+      "user_profile_page/*/create_post_button",
+      "community_setting_page/*/story_setting"
     ],
     "feature_flags": {
         "post": {

@@ -29,29 +29,30 @@ public struct AmityMyCommunitiesComponent: AmityComponentView {
     public var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                HStack(spacing: 16) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color(viewConfig.theme.baseColorShade4))
-                        .frame(size: CGSize(width: 80, height: 80))
-                        .clipped()
-                        .overlay(
-                            Image(AmityIcon.plusIcon.imageResource)
-                                .renderingMode(.template)
-                                .foregroundColor(Color(viewConfig.theme.baseColor))
-                        )
+                // Juniver: "Create community" row hidden; users must not create communities.
+//                HStack(spacing: 16) {
+//                    RoundedRectangle(cornerRadius: 4)
+//                        .fill(Color(viewConfig.theme.baseColorShade4))
+//                        .frame(size: CGSize(width: 80, height: 80))
+//                        .clipped()
+//                        .overlay(
+//                            Image(AmityIcon.plusIcon.imageResource)
+//                                .renderingMode(.template)
+//                                .foregroundColor(Color(viewConfig.theme.baseColor))
+//                        )
                     
-                    Text(AmityLocalizedStringSet.Social.communitySetupCreateButton.localizedString)
-                        .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
-                        .lineLimit(1)
+//                    Text(AmityLocalizedStringSet.Social.communitySetupCreateButton.localizedString)
+//                        .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
+//                        .lineLimit(1)
                     
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color(viewConfig.theme.backgroundColor))
-                .onTapGesture {
-                    AmityUIKitManagerInternal.shared.behavior.myCommunitiesComponentBehavior?.goToCommunitySetupPage(context: .init(component: self))
-                }
+//                    Spacer()
+//                }
+//                .padding(.horizontal, 16)
+//                .padding(.vertical, 8)
+//                .background(Color(viewConfig.theme.backgroundColor))
+//                .onTapGesture {
+//                    AmityUIKitManagerInternal.shared.behavior.myCommunitiesComponentBehavior?.goToCommunitySetupPage(context: .init(component: self))
+//                }
                 
                 if viewModel.loadingStatus == .loading && viewModel.communities.isEmpty {
                     ForEach(0..<8, id: \.self) { _ in
