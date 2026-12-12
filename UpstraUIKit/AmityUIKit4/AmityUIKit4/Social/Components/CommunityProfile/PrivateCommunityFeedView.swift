@@ -21,20 +21,19 @@ public struct PrivateCommunityFeedView: View {
                 .renderingMode(.template)
                 .frame(width: 60, height: 60)
                 .foregroundColor(Color(viewConfig.theme.baseColorShade4))
-                .padding(.top, 24)
             
-            Text("This community is private")
+            Text(AmityLocalizedStringSet.Social.privateCommunityTitle.localizedString)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade3)))
                 .padding(.top, 8)
                 .padding(.bottom, 4)
             
-            Text("Join this community to see its content and members.")
+            Text(AmityLocalizedStringSet.Social.privateCommunityDescription.localizedString)
                 .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade3)))
         }
         .background(Color(viewConfig.theme.backgroundColor))
         .padding(.horizontal, 16)
-        .padding(.vertical, 160)
-        .frame(maxWidth: 387)
+        .padding(.vertical, 140)
+        .frame(maxWidth: 380)
         .updateTheme(with: viewConfig)
     }
 }

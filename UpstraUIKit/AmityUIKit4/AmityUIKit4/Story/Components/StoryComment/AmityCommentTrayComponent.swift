@@ -19,9 +19,9 @@ public struct AmityCommentTrayComponent: AmityComponentView {
     
     @StateObject private var commentCoreViewModel: CommentCoreViewModel
     @StateObject private var commentComposerViewModel: CommentComposerViewModel
-    @StateObject private var commentBottomSheetViewModel = CommentBottomSheetViewModel()
+    @StateObject private var commentBottomSheetViewModel: CommentBottomSheetViewModel
     
-    private let avatarURL: URL? = URL(string: AmityUIKitManagerInternal.shared.client.user?.snapshot?.getAvatarInfo()?.fileURL ?? "")
+    private let avatarURL: URL? = AmityUIKitManagerInternal.shared.client.user?.snapshot?.resolvedAvatarURL
     @StateObject private var viewConfig: AmityViewConfigController
     @Environment(\.colorScheme) private var colorScheme
     
@@ -37,6 +37,10 @@ public struct AmityCommentTrayComponent: AmityComponentView {
         self._viewConfig = StateObject(wrappedValue: AmityViewConfigController(pageId: pageId, componentId: .commentTrayComponent))
         self.pageId = pageId
         
+        let bottomSheetVM = CommentBottomSheetViewModel()
+        bottomSheetVM.storyIdForCount = referenceType == .story ? referenceId : nil
+        bottomSheetVM.checkDeletePermission(communityId: community?.communityId)
+        self._commentBottomSheetViewModel = StateObject(wrappedValue: bottomSheetVM)
     }
     
     public var body: some View {
@@ -55,33 +59,45 @@ public struct AmityCommentTrayComponent: AmityComponentView {
             
             CommentCoreView(viewModel: commentCoreViewModel, commentButtonAction: self.commentButtonAction(_:))
             
-            if !AmityUIKitManagerInternal.shared.isGuestUser {
+            // The divider belongs to the composer: without it, a line is left
+            // under the list where the composer was.
+            if !AmityUIKitManagerInternal.shared.isGuestUser && CommentComposerView.isShown(on: pageId) {
                 Rectangle()
                     .frame(height: 1)
                     .foregroundColor(Color(viewConfig.theme.baseColorShade4))
         
-                CommentComposerView(viewModel: commentComposerViewModel)
+                CommentComposerView(viewModel: commentComposerViewModel, onL2ReplyCreated: { comment, l1ParentId in
+                        commentCoreViewModel.registerOptimisticL2Reply(comment: comment, l1ParentId: l1ParentId)
+                    }, onReplyCreated: { replyTargetCommentId in
+                        commentCoreViewModel.expandRepliesForCommentId = replyTargetCommentId
+                    })
                     .isHidden(commentCoreViewModel.hideCommentButtons, remove: true)
             }
         }
         .bottomSheet(isShowing: $commentBottomSheetViewModel.sheetState.isShown,
-                     height: commentBottomSheetViewModel.sheetState.comment?.isOwner ?? false ? .fixed(204) : .fixed(148),
+                     height: (commentBottomSheetViewModel.sheetState.comment?.isOwner ?? false || commentBottomSheetViewModel.hasDeletePermission) ? .fixed(204) : .fixed(148),
                      backgroundColor: Color(viewConfig.theme.backgroundColor)) {
-            CommentBottomSheetView(viewModel: commentBottomSheetViewModel) { comment in
+            CommentBottomSheetView(viewModel: commentBottomSheetViewModel, bottomBarHeight: Toast.bottomBarHeight) { comment in
                 commentCoreViewModel.editingComment = comment
             } reportAction: { comment in
-                
+
                 let commentId = comment?.commentId ?? ""
-                
-                // Dismiss bottom sheet
-                host.controller?.dismiss(animated: false)
-                
+
+                if commentCoreViewModel.targetMembershipStatus == .nonMember {
+                    AmityUIKit4Manager.behaviour.globalBehavior?.handleNonMemberAction(context: .init(host: host))
+                    return
+                }
+
                 AmityUserAction.perform(host: host) {
-                    let page = AmityContentReportPage(type: .comment(id: commentId))
+                    let page = AmityContentReportPage(type: .comment(id: commentId, isReply: comment?.parentId != nil), bottomBarHeight: Toast.bottomBarHeight)
                         .updateTheme(with: viewConfig)
                     let vc = AmitySwiftUIHostingNavigationController(rootView: page)
                     vc.isNavigationBarHidden = true
-                    self.host.controller?.present(vc, animated: true)
+                    // Wait for the bottom-sheet dismissal animation (0.35s) to finish
+                    // before presenting, otherwise UIKit silently drops the present.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        UIApplication.topViewController()?.present(vc, animated: true)
+                    }
                 }
             }
         }
@@ -93,8 +109,8 @@ public struct AmityCommentTrayComponent: AmityComponentView {
         switch type {
         case .react(_): break
             // Do nothing since it has rendering orchestration issue.
-        case .reply(let comment):
-            commentComposerViewModel.replyState = (true, comment)
+        case .reply(let comment, let resolvedParentId):
+            commentComposerViewModel.handleReplyAction(comment: comment, resolvedParentId: resolvedParentId)
         case .meatball(let comment):
             hideKeyboard() 
             

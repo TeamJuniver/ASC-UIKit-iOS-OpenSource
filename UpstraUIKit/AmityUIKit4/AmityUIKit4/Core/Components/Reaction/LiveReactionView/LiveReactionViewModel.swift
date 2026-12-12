@@ -33,7 +33,7 @@ class LiveReactionViewModel {
     let height: CGFloat = 320
     
     weak var containerView: LiveReactionUIView?
-    private let stream: AmityStream
+    private let room: AmityRoom
     
     private let reactionEngine = LiveReactionEngine()
     private let reactionManger = ReactionManager()
@@ -43,19 +43,27 @@ class LiveReactionViewModel {
     // Track whether animations are in progress for each lane
     private var isAnimatingLane = [Bool](repeating: false, count: 5)
     
-    init(stream: AmityStream) {
-        self.stream = stream
+    /// Whether the livestream live-reaction surface renders at all.
+    ///
+    /// Rule 6: a module switched off makes no request. This view model both
+    /// subscribes to the live-reaction event and creates reactions, so asking here
+    /// once covers the read and the write — and the hosts read it to drop the
+    /// overlay's 100x320 frame with it, which is rule 3.
+    let isEnabled: Bool = !AmityUIKitConfigController.shared.isExcluded(
+        configId: "live_stream_page/*/\(ElementId.livestreamReaction.rawValue)"
+    )
+
+    init(room: AmityRoom) {
+        self.room = room
+        guard isEnabled else { return }
         getReactionDataFromConfig()
-        subscribeLiveReactionEvent(stream)
-        observeLiveReactions(stream)
-    }
-    
-    deinit {
-        unsubscribeLiveReactionEvent(stream)
+        subscribeLiveReactionEvent(room)
+        observeLiveReactions(room)
     }
     
     /// Add a reaction to the container view and animate it
     func addReaction(_ reaction: AmityLiveReactionModel) {
+        guard isEnabled else { return }
         let newReaction = ReactionAnimationModel(
             icon: reaction.icon,
             name: reaction.reactionName,
@@ -76,10 +84,10 @@ class LiveReactionViewModel {
         }
     }
     
-    /// Observe live reactions for the given stream and process them
-    private func observeLiveReactions(_ stream: AmityStream) {
-        guard let post = stream.post else { return }
-        cancellable = reactionManger.getLiveReactions(referenceId: post.postId, referenceType: .post, streamId: stream.streamId)
+    /// Observe live reactions for the given room and process them
+    private func observeLiveReactions(_ room: AmityRoom) {
+        guard let post = room.post else { return }
+        cancellable = reactionManger.getLiveReactions(referenceId: post.postId, referenceType: .post, streamId: room.roomId)
             .sink { [weak self] reactions in
                 self?.processReactions(reactions.map {
                     AmityLiveReactionModel(reactionName: $0.reactionName,
@@ -159,7 +167,8 @@ class LiveReactionViewModel {
         
         reactionsDict.forEach { item in
             let name = item["name"] ?? ""
-            let icon = ImageResource(name: item["image"] ?? "", bundle: AmityUIKit4Manager.bundle)
+            let imageName = item["image"] ?? ""
+            let icon = AmityIcon.loadImageResource(name: imageName)
             
             let item = (name: name, icon: icon)
             reactionsFromConfig.append(item)
@@ -177,24 +186,29 @@ class LiveReactionViewModel {
     }
         
     
-    private func subscribeLiveReactionEvent(_ stream: AmityStream) {
-        stream.post?.subscribeEvent(.liveReaction) { success, error in
+    private func subscribeLiveReactionEvent(_ room: AmityRoom) {
+        room.post?.subscribeEvent(.liveReaction) { success, error in
             if error != nil {
                 Log.add(event: .error, "Failed to subscribe to live reaction event: \(error!.localizedDescription)")
             } else {
-                Log.add(event: .info, "Subscribed to live reaction event for post: \(stream.post?.postId ?? "unknown")")
+                Log.add(event: .info, "Subscribed to live reaction event for post: \(room.post?.postId ?? "unknown")")
             }
         }
     }
     
-    private func unsubscribeLiveReactionEvent(_ stream: AmityStream) {
-        stream.post?.unsubscribeEvent(.liveReaction) { success, error in
+    private func unsubscribeLiveReactionEvent(_ room: AmityRoom) {
+        room.post?.unsubscribeEvent(.liveReaction) { success, error in
             if error != nil {
                 Log.add(event: .error, "Failed to unsubscribe from live reaction event: \(error!.localizedDescription)")
             } else {
-                Log.add(event: .info, "Unsubscribed from live reaction event for post: \(stream.post?.postId ?? "unknown")")
+                Log.add(event: .info, "Unsubscribed from live reaction event for post: \(room.post?.postId ?? "unknown")")
             }
         }
+    }
+    
+    func cleanup() {
+        cancellable?.cancel()
+        unsubscribeLiveReactionEvent(room)
     }
 }
 

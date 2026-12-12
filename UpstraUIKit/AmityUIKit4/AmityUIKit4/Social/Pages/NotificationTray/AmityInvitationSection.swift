@@ -28,23 +28,38 @@ public struct AmityInvitationSection: AmityComponentView {
     
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NotificationTraySectionTitle(title: "Requests")
+            NotificationTraySectionTitle(title: AmityLocalizedStringSet.Social.notificationTrayRequestsTitle.localizedString)
             
             ForEach(Array(viewModel.invitations), id: \.invitationId) { invitation in
                 NotificationTrayInvitationItemView(invitation: invitation)
-                    .background(Color(invitation.isSeen() ? viewConfig.theme.backgroundColor : viewConfig.theme.primaryColor.blend(.shade3)))
+                    .background(unreadBackground(isSeen: invitation.isSeen()))
                     .onTapGesture {
                         invitation.markAsSeen()
                         goToCommunityProfilePage(communityId: invitation.targetId)
                     }
             }
         }
+    
+        // Applies the theme and, with it, AmityModuleGate — this component
+    
+        // built a view config carrying its componentId and never asked.
+    
+        .updateTheme(with: viewConfig)
     }
     
     private func goToCommunityProfilePage(communityId: String) {
         let page = AmityCommunityProfilePage(communityId: communityId)
         let vc = AmitySwiftUIHostingController(rootView: page)
         host.controller?.navigationController?.pushViewController(vc, animated: true)
+    }
+
+    @ViewBuilder
+    private func unreadBackground(isSeen: Bool) -> some View {
+        if isSeen {
+            Color(viewConfig.theme.backgroundColor)
+        } else {
+            Color(viewConfig.theme.primaryColor.withAlphaComponent(0.2))
+        }
     }
 }
 
@@ -64,7 +79,7 @@ public class AmityInvitationSectionViewModel: ObservableObject {
         invitationCollection = invitationManager.getMyCommunityInvitations()
         invitationCancellable = invitationCollection?.$snapshots
             .sink(receiveValue: { [weak self] invitations in
-                self?.invitations = invitations.prefix(3).map { $0 }
+                self?.invitations = invitations.filter { $0.targetType == "community" }.prefix(3).map { $0 }
             })
         
         loadingStatusCancellable = invitationCollection?.$loadingStatus

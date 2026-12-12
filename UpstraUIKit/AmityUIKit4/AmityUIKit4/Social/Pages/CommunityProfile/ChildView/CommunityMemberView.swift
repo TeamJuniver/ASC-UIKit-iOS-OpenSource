@@ -25,20 +25,12 @@ struct CommunityMemberView: View {
     var body: some View {
         HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
-                AmityUserProfileImageView(displayName: communityMember.user?.displayName ?? AmityLocalizedStringSet.General.anonymous.localizedString, avatarURL: URL(string: communityMember.user?.getAvatarInfo()?.largeFileURL ?? ""))
+                AmityUserProfileImageView(displayName: communityMember.user?.displayName ?? AmityLocalizedStringSet.General.anonymous.localizedString, avatarURL: communityMember.user?.resolvedAvatarURL(size: .large))
                     .frame(width: 40, height: 40)
                     .clipShape(Circle())
                 
                 if isModerator {
-                    Color(viewConfig.theme.primaryColor.blend(.shade3))
-                        .frame(width: 18, height: 18)
-                        .clipShape(Circle())
-                        .overlay(
-                            Image(AmityIcon.moderatorBadgeIcon.getImageResource())
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 16, height: 16)
-                        )
+                    AmityModeratorAvatarBadge(viewConfig: viewConfig)
                 }
             }
             
@@ -65,6 +57,7 @@ struct CommunityMemberView: View {
                         .foregroundColor(Color(viewConfig.theme.baseColor))
                         .frame(width: 24, height: 18)
                 }
+                .accessibilityIdentifier(AccessibilityID.Social.CommunityMember.menuButton)
             }
         }
         .contentShape(Rectangle())

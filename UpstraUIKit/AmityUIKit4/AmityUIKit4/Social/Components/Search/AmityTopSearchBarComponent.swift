@@ -29,6 +29,11 @@ public struct AmityTopSearchBarComponent: AmityComponentView {
     }
     
     public var body: some View {
+        searchBarBox
+            .keyboardTapOutsideSkip()
+    }
+
+    private var searchBarBox: some View {
         HStack(spacing: 12) {
             AmityNavigationBar.BackButton(action: {
                 if let nav = host.controller?.navigationController {
@@ -51,9 +56,6 @@ public struct AmityTopSearchBarComponent: AmityComponentView {
                     .isHidden(viewConfig.isHidden(elementId: .searchIcon), remove: true)
                     .accessibilityIdentifier(AccessibilityID.Social.TopSearchBar.searchIcon)
                 
-                let placeholderText =
-                viewModel.searchType == .myCommunities
-                ? "Search my communities" : "Search community and user"
                 TextField("", text: $viewModel.searchKeyword)
                     .applyTextStyle(.body(Color(viewConfig.theme.baseColor)))
                     .placeholder(when: viewModel.searchKeyword.isEmpty, placeholder: {
@@ -61,6 +63,7 @@ public struct AmityTopSearchBarComponent: AmityComponentView {
                             .applyTextStyle(.body(Color(viewConfig.theme.baseColorShade2)))
                     })
                     .focused()
+                    .accessibilityIdentifier(AccessibilityID.SearchBar.textField)
                 
                 if !viewModel.searchKeyword.isEmpty {
                     Button(
@@ -87,6 +90,16 @@ public struct AmityTopSearchBarComponent: AmityComponentView {
         }
         .updateTheme(with: viewConfig)
         .padding(.horizontal, 16)
-        
+    }
+    
+    var placeholderText: String {
+        switch viewModel.searchType {
+        case .posts:
+            AmityLocalizedStringSet.Social.searchPlaceholder.localizedString
+        case .community, .user:
+            AmityLocalizedStringSet.Social.searchCommunityUserPlaceholder.localizedString
+        case .myCommunities:
+            AmityLocalizedStringSet.Social.searchMyCommunitiesPlaceholder.localizedString
+        }
     }
 }

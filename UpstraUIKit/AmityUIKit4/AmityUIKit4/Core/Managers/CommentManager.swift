@@ -9,7 +9,7 @@ import Foundation
 import AmitySDK
 
 class CommentManager {
-    private let commentRepository = AmityCommentRepository(client: AmityUIKitManagerInternal.shared.client)
+    private let commentRepository = AmityCommentRepository()
     
 
     func getComments(queryOptions: AmityCommentQueryOptions) -> AmityCollection<AmityComment> {
@@ -27,8 +27,7 @@ class CommentManager {
     }
     
     @MainActor
-    @discardableResult
-    func deleteComment(withId commentId: String) async throws -> Bool {
+    func deleteComment(withId commentId: String) async throws {
         try await commentRepository.softDeleteComment(withId: commentId)
     }
     
@@ -44,13 +43,12 @@ class CommentManager {
         try await commentRepository.flagComment(withId: commentId)
     }
     
-    func flagComment(withId: String, reason: AmityContentFlagReason) async throws {
-        try await commentRepository.flagComment(withId: withId, reason: reason)
+    func flagComment(withId: String, reason: AmityContentFlagReasonType, detail: String? = nil) async throws {
+        try await commentRepository.flagComment(withId: withId, reason: reason, detail: detail)
     }
     
     @MainActor
-    @discardableResult
-    func unflagComment(withId commentId: String) async throws -> Bool {
+    func unflagComment(withId commentId: String) async throws {
         try await commentRepository.unflagComment(withId: commentId)
     }
     

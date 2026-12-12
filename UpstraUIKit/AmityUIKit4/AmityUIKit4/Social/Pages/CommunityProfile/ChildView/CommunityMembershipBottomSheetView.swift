@@ -12,40 +12,43 @@ struct CommunityMembershipBottomSheetView: View {
     @EnvironmentObject private var viewConfig: AmityViewConfigController
     @Binding private var showBottomSheet: Bool
     @StateObject private var viewModel: CommunityMembershipBottomSheetViewModel
-    
-    init(showBottomSheet: Binding<Bool>, community: AmityCommunity, communityMember: AmityCommunityMember) {
+    private let onMemberRemoved: (() -> Void)?
+
+    init(showBottomSheet: Binding<Bool>, community: AmityCommunity, communityMember: AmityCommunityMember, onMemberRemoved: (() -> Void)? = nil) {
         self._showBottomSheet = showBottomSheet
         self._viewModel = StateObject(wrappedValue: CommunityMembershipBottomSheetViewModel(community, communityMember))
+        self.onMemberRemoved = onMemberRemoved
     }
     
     var body: some View {
         VStack(spacing: 0) {
             if viewModel.shouldShowModeratorItems {
-                getItemView(viewModel.isModerator ? AmityIcon.communityMemberIcon.getImageResource() : AmityIcon.communityModeratorIcon.getImageResource(), text: viewModel.isModerator ? "Demote to member" : "Promote to moderator")
+                getItemView(viewModel.isModerator ? AmityIcon.communityMemberIcon.getImageResource() : AmityIcon.communityModeratorIcon.getImageResource(), text: viewModel.isModerator ? AmityLocalizedStringSet.Social.communityMemberDemoteToMember.localizedString : AmityLocalizedStringSet.Social.communityMemberPromoteToModerator.localizedString)
                     .onTapGesture {
                         Task { @MainActor in
                             showBottomSheet.toggle()
                             if viewModel.isModerator {
                                 do {
                                     let _ = try await viewModel.demoteToMember()
-                                    Toast.showToast(style: .success, message: "Successfully demoted to member!")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberDemoteSuccessToast.localizedString)
                                 } catch {
-                                    Toast.showToast(style: .warning, message: "Failed to demote member. Please try again.")
+                                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityMemberDemoteFailedToast.localizedString)
                                 }
                                 
                             } else {
                                 do {
                                     let _ = try await viewModel.promoteToModerator()
-                                    Toast.showToast(style: .success, message: "Successfully promoted to moderator!")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberPromoteSuccessToast.localizedString)
                                 } catch {
-                                    Toast.showToast(style: .success, message: "Failed to promote member. Please try again.")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberPromoteFailedToast.localizedString)
                                 }
                             }
                         }
                     }
+                    .accessibilityIdentifier(AccessibilityID.Social.CommunityMemberAction.promote)
             }
-            
-            getItemView(viewModel.isReportedByMe ? AmityIcon.unflagIcon.getImageResource() : AmityIcon.flagIcon.getImageResource(), text: viewModel.isReportedByMe ? "Unreport user" : "Report user")
+
+            getItemView(viewModel.isReportedByMe ? AmityIcon.unflagIcon.getImageResource() : AmityIcon.flagIcon.getImageResource(), text: viewModel.isReportedByMe ? AmityLocalizedStringSet.Social.unreportUser.localizedString : AmityLocalizedStringSet.Social.reportUser.localizedString)
                 .onTapGesture {
                     
                     AmityUserAction.perform {
@@ -55,17 +58,17 @@ struct CommunityMembershipBottomSheetView: View {
                             if viewModel.isReportedByMe {
                                 do {
                                     let _ = try await viewModel.unReportUser()
-                                    Toast.showToast(style: .success, message: "Member unreported.")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberUnreportedToast.localizedString)
                                 } catch {
-                                    Toast.showToast(style: .warning, message: "Failed to unreport member. Please try again.")
+                                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityMemberUnreportFailedToast.localizedString)
                                 }
                                 
                             } else {
                                 do {
                                     let _ = try await viewModel.reportUser()
-                                    Toast.showToast(style: .success, message: "Member reported.")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberReportedToast.localizedString)
                                 } catch {
-                                    Toast.showToast(style: .success, message: "Failed to report member. Please try again.")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberReportFailedToast.localizedString)
                                 }
                             }
                         }
@@ -73,19 +76,20 @@ struct CommunityMembershipBottomSheetView: View {
                 }
             
             
-            if viewModel.shouldShowModeratorItems {
-                getItemView(AmityIcon.trashBinIcon.getImageResource(), text: "Remove from community", isDestructive: true)
+            if viewModel.shouldShowRemoveItem {
+                getItemView(AmityIcon.trashBinIcon.getImageResource(), text: AmityLocalizedStringSet.Social.communityRemoveMember.localizedString, isDestructive: true)
                     .onTapGesture {
                         Task { @MainActor in
                             showBottomSheet.toggle()
                             do {
                                 try await viewModel.removeMember()
-                                Toast.showToast(style: .success, message: "Member removed from this community.")
+                                onMemberRemoved?()
                             } catch {
-                                Toast.showToast(style: .success, message: "Failed to remove member. Please try again.")
+                                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityMemberRemoveFailedToast.localizedString)
                             }
                         }
                     }
+                    .accessibilityIdentifier(AccessibilityID.Social.CommunityMemberAction.remove)
             }
         }
         .padding(.bottom, 32)
@@ -118,13 +122,14 @@ struct CommunityMembershipBottomSheetView: View {
 class CommunityMembershipBottomSheetViewModel: ObservableObject {
     @Published var isReportedByMe: Bool = false
     @Published var shouldShowModeratorItems: Bool = true
+    @Published var shouldShowRemoveItem: Bool = true
     let isModerator: Bool
     
     private let community: AmityCommunity
     private let communityMember: AmityCommunityMember
     private let userManager = UserManager()
-    private var hasEditCommunityPermisison: Bool = false
-    
+    private var canAssignRoles: Bool = false
+    private var canRemoveMembers: Bool = false
     
     init(_ community: AmityCommunity, _ communityMember: AmityCommunityMember) {
         self.community = community
@@ -133,37 +138,31 @@ class CommunityMembershipBottomSheetViewModel: ObservableObject {
     }
     
    func checkPermisisonAndSetupData() {
-        hasEditCommunityPermisison { [weak self] in
-            self?.setupData()
-        }
-        
-        Task { @MainActor in
-            self.isReportedByMe = try await isReportedByMe()
-        }
+       Task { @MainActor in
+           await loadMemberPermissions()
+           setupData()
+           self.isReportedByMe = try await isReportedByMe()
+       }
     }
     
     private func setupData() {
-        let isModerator = community.membership.getMember(withId: AmityUIKitManagerInternal.shared.currentUserId)?.hasModeratorRole ?? false
-        self.shouldShowModeratorItems = hasEditCommunityPermisison || isModerator
+        self.shouldShowModeratorItems = canAssignRoles
+        self.shouldShowRemoveItem = canRemoveMembers
     }
     
-    @discardableResult
-    func promoteToModerator() async throws -> Bool {
+    func promoteToModerator() async throws {
         try await community.moderate.addRoles([AmityCommunityRole.communityModerator.rawValue], userIds: [communityMember.userId])
     }
     
-    @discardableResult
-    func demoteToMember() async throws -> Bool {
+    func demoteToMember() async throws {
         try await community.moderate.removeRoles([AmityCommunityRole.communityModerator.rawValue], userIds: [communityMember.userId])
     }
     
-    @discardableResult
-    func reportUser() async throws -> Bool {
+    func reportUser() async throws {
         try await userManager.flagUser(withId: communityMember.userId)
     }
     
-    @discardableResult
-    func unReportUser() async throws -> Bool {
+    func unReportUser() async throws {
         try await userManager.unflagUser(withId: communityMember.userId)
     }
     
@@ -172,15 +171,12 @@ class CommunityMembershipBottomSheetViewModel: ObservableObject {
         try await userManager.isUserFlaggedByMe(withId: communityMember.userId)
     }
     
-    @discardableResult
-    func removeMember() async throws -> Bool {
+    func removeMember() async throws {
         try await community.membership.removeMembers([communityMember.userId])
     }
     
-    private func hasEditCommunityPermisison(_ completion: (() -> Void)?) {
-        AmityUIKitManagerInternal.shared.client.hasPermission(.editCommunity, forCommunity: community.communityId) { [weak self] status in
-            self?.hasEditCommunityPermisison = status
-            completion?()
-        }
+    private func loadMemberPermissions() async {
+        self.canAssignRoles = await CommunityPermissionChecker.hasEditCommunityUserPermission(communityId: community.communityId)
+        self.canRemoveMembers = await CommunityPermissionChecker.hasRemoveCommunityUserPermission(communityId: community.communityId)
     }
 }

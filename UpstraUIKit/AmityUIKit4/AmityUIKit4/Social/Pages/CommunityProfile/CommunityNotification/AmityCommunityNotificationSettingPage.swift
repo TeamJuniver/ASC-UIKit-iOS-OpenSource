@@ -30,10 +30,8 @@ public struct AmityCommunityNotificationSettingPage: AmityPageView {
             navigationBarView
                 .padding([.top, .bottom], 16)
             
-            SettingToggleButtonView(isEnabled: $viewModel.isNotificationEnabled, title: AmityLocalizedStringSet.Social.communityNotificationSettingTitle.localizedString, description: AmityLocalizedStringSet.Social.communityNotificationSettingDescription.localizedString)
-                .onChange(of: viewModel.isNotificationEnabled) { _ in
-                    viewModel.updateSetting()
-                }
+            // Save from the binding's setter, not onChange: onChange also fires when the fetched setting lands.
+            SettingToggleButtonView(isEnabled: Binding(get: { viewModel.isNotificationEnabled }, set: { viewModel.updateSetting(isEnabled: $0) }), title: AmityLocalizedStringSet.Social.communityNotificationSettingTitle.localizedString, description: AmityLocalizedStringSet.Social.communityNotificationSettingDescription.localizedString)
             
             Rectangle()
                 .frame(height: 1)
@@ -78,7 +76,6 @@ public struct AmityCommunityNotificationSettingPage: AmityPageView {
                     let context = AmityCommunityNotificationSettingPageBehavior.Context(page: self, community: community)
                     AmityUIKitManagerInternal.shared.behavior.communityNotificationSettingPageBehavior?.goToStoriesNotificationSettingPage(context)
                 }
-                .isHidden(viewConfig.isHidden(elementId: .storyNotificationSetting))
         }
     }
     
@@ -132,7 +129,7 @@ public struct AmityCommunityNotificationSettingPage: AmityPageView {
     
 }
 
-
+@MainActor
 class AmityCommunityNotificationSettingPageViewModel: ObservableObject {
     @Published var isNotificationEnabled: Bool = false
     @Published var isPostNetworkNotificationEnabled: Bool = false
@@ -144,37 +141,49 @@ class AmityCommunityNotificationSettingPageViewModel: ObservableObject {
     
     init(_ community: AmityCommunity) {
         self.community = community
-        isSocialNetworkEnabled()
-    }
-    
-    func updateSetting() {
-        if isNotificationEnabled {
-            notificationManger.enableNotificaitonSetting(withId: community.communityId, events: nil) { [weak self] status, error in
-                self?.isSocialNetworkEnabled()
-            }
-        } else {
-            notificationManger.disableNotificaitonSetting(withId: community.communityId) { [weak self] status, error in
-                self?.isSocialNetworkEnabled()
-            }
+        Task {
+            try await isSocialNetworkEnabled()
         }
     }
     
-    private func isSocialNetworkEnabled(_ completion: (() -> Void)? = nil) {
-        notificationManger.getCommunityNotificationSetting(withId: community.communityId) { [weak self] settings, error in
-            if let settings {
-                self?.isNotificationEnabled = settings.isEnabled
-                self?.isPostNetworkNotificationEnabled = settings.isPostNetworkEnabled
-                self?.isCommentNetworkNotificationEnabled = settings.isCommentNetworkEnabled
-                self?.isStoryNetworkNotificaitonEnabled = settings.isStoryNetworkEnabled
-                completion?()
-                return
+    func updateSetting(isEnabled: Bool) {
+        isNotificationEnabled = isEnabled
+        Task {
+            do {
+                if isEnabled {
+                    try await notificationManger.enableNotificationSetting(withId: community.communityId, events: [])
+                } else {
+                    try await notificationManger.disableNotificationSetting(withId: community.communityId)
+                }
+                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityUpdateSuccessToastMessage.localizedString)
+            } catch {
+                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityProfileUpdateFailedToast.localizedString)
             }
             
-            self?.isNotificationEnabled = false
-            self?.isPostNetworkNotificationEnabled = false
-            self?.isCommentNetworkNotificationEnabled = false
-            self?.isStoryNetworkNotificaitonEnabled = false
-            completion?()
+            try await self.isSocialNetworkEnabled()
         }
+    }
+    
+    private func isSocialNetworkEnabled() async throws {
+        do {
+            let settings = try await notificationManger.getCommunityNotificationSetting(withId: community.communityId)
+            updateState(settings: settings)
+        } catch {
+            updateState(settings: nil)
+        }
+    }
+    
+    func updateState(settings: AmityCommunityNotificationSettings?) {
+        // Either source can withhold a row: the network switches the events off,
+        // and so does the customer switching the module off. A row offered for a
+        // module the app never renders is a setting for nothing.
+        let config = AmityUIKitConfigController.shared
+        self.isNotificationEnabled = settings?.isEnabled ?? false
+        self.isPostNetworkNotificationEnabled = (settings?.isPostNetworkEnabled ?? false)
+            && config.isFeatureEnabled(AmityUIKitFeature.post)
+        self.isCommentNetworkNotificationEnabled = (settings?.isCommentNetworkEnabled ?? false)
+            && config.isFeatureEnabled(AmityUIKitFeature.comment)
+        self.isStoryNetworkNotificaitonEnabled = (settings?.isStoryNetworkEnabled ?? false)
+            && config.isFeatureEnabled(AmityUIKitFeature.story)
     }
 }

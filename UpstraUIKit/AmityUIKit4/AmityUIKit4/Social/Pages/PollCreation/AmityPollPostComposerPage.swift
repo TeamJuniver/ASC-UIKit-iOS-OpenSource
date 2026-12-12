@@ -52,8 +52,8 @@ public struct AmityPollPostComposerPage: AmityPageView {
     @State private var showCloseAlert = false
     let pollType: AmityPollType
     
-    public init(targetId: String?, targetType: AmityPostTargetType, pollType: AmityPollType = .text) {
-        self._viewModel = StateObject(wrappedValue: PollPostComposerViewModel(targetId: targetId, targetType: targetType))
+    public init(targetId: String?, targetType: AmityPostTargetType, pollType: AmityPollType = .text, event: AmityEvent? = nil) {
+        self._viewModel = StateObject(wrappedValue: PollPostComposerViewModel(targetId: targetId, targetType: targetType, event: event))
         self._viewConfig = StateObject(wrappedValue: AmityViewConfigController(pageId: .pollPostPage))
         self._editorViewModel = StateObject(wrappedValue: AmityTextEditorViewModel(mentionManager: MentionManager(withType: .post(communityId: targetType == .community ? targetId : ""))))
         self.pollType = pollType
@@ -82,7 +82,7 @@ public struct AmityPollPostComposerPage: AmityPageView {
                             }
                         }
                         .alert(isPresented: $showCloseAlert) {
-                            Alert(title: Text(AmityLocalizedStringSet.Social.postDiscardAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Social.postDiscardAlertMessage.localizedString), primaryButton: .cancel(Text(AmityLocalizedStringSet.Social.postDiscardAlertButtonKeepEditing.localizedString)), secondaryButton: .destructive(Text(AmityLocalizedStringSet.General.discard.localizedString), action: {
+                            Alert(title: Text(AmityLocalizedStringSet.Social.postDiscardAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Social.postDiscardAlertMessage.localizedString), primaryButton: .cancel(Text(AmityLocalizedStringSet.Social.keepEditing.localizedString)), secondaryButton: .destructive(Text(AmityLocalizedStringSet.Social.discard.localizedString), action: {
                                 host.controller?.navigationController?.dismiss(animated: true)
                             }))
                         }
@@ -98,9 +98,11 @@ public struct AmityPollPostComposerPage: AmityPageView {
                         }
                     } label: {
                         Text(AmityLocalizedStringSet.Social.createPostBottomSheetTitle.localizedString)
-                            .applyTextStyle(.body(Color(viewConfig.theme.primaryColor)))
+                            .applyTextStyle(.body(Color(viewConfig.theme.primaryColor.withAlphaComponent(isInputValid ? 1.0 : 0.3))))
                     }
                     .buttonStyle(.plain)
+                    .lineLimit(1)
+                    .frame(minWidth: 40)
                     .disabled(!isInputValid)
                 }
                 
@@ -125,9 +127,10 @@ public struct AmityPollPostComposerPage: AmityPageView {
                             }
                             .padding(.bottom, 20)
                             
-                            AmityMessageTextEditorView(titleEitorViewModel, text: $title, mentionData: $mentionData, mentionedUsers: $mentionedUsers, initialEditorHeight: 34, maxNumberOfLines: 12, placeholderPadding: 4)
+                            AmityMessageTextEditorView(titleEitorViewModel, text: $title, mentionData: .constant(MentionData()), mentionedUsers: .constant([]), initialEditorHeight: 34, maxNumberOfLines: 12, placeholderPadding: 4)
                                 .placeholder(AmityLocalizedStringSet.Social.pollPostTitleTextfieldPlaceholder.localizedString)
                                 .characterLimit(Constants.titleMaxCharLimit)
+                                .displayInlineSuggestionView(false)
                                 .onChange(of: title) { newValue in
                                     validateInputs()
                                 }
@@ -166,6 +169,8 @@ public struct AmityPollPostComposerPage: AmityPageView {
                                 .characterLimit(Constants.questionMaxCharLimit)
                                 .enableHashtagHighlighting(true)
                                 .maxHashtagCount(30)
+                                .displayInlineSuggestionView(false)
+                                .accessibilityIdentifier(AccessibilityID.Social.PollComposer.questionField)
                                 .onChange(of: question) { newValue in
                                     validateInputs()
                                 }
@@ -234,13 +239,25 @@ public struct AmityPollPostComposerPage: AmityPageView {
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())
         .updateTheme(with: viewConfig)
         .showToast(isPresented: $isToastVisible, style: .warning, message: pollPostErrorMessage, bottomPadding: 24)
+        .onChange(of: editorViewModel.reachMentionLimit) { reached in
+            if reached {
+                let alert = UIAlertController(
+                    title: AmityLocalizedStringSet.Social.reachMentionLimitTitle.localizedString,
+                    message: AmityLocalizedStringSet.Social.reachMentionLimitMessage.localizedString,
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel))
+                host.controller?.present(alert, animated: true)
+                editorViewModel.reachMentionLimit = false
+            }
+        }
     }
     
     @ViewBuilder
     var loadingIndicator: some View {
         VStack {
-            Color.white.opacity(0.3)
-            
+            Color(viewConfig.theme.backgroundColor).opacity(0.3)
+
             ToastView(message: AmityLocalizedStringSet.Social.pollCreatePostingToast.localizedString, style: .loading)
                 .padding(.bottom, 24)
         }
@@ -395,9 +412,9 @@ public struct AmityPollPostComposerPage: AmityPageView {
     func handleSuccess(post: AmityPost) {
         host.controller?.navigationController?.dismiss(animated: true, completion: {
             if post.getFeedType() == .reviewing {
-                let alertController = UIAlertController(title: "Post sent for review", message: "Your post has been submitted to the pending list. It will be published once approved by the group moderator.", preferredStyle: .alert)
+                let alertController = UIAlertController(title: AmityLocalizedStringSet.Social.postSentForReviewAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.postSentForReviewAlertMessage.localizedString, preferredStyle: .alert)
                 
-                let okAction = UIAlertAction(title: AmityLocalizedStringSet.General.okay.localizedString, style: .cancel)
+                let okAction = UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel)
                 alertController.addAction(okAction)
                 
                 UIApplication.topViewController()?.present(alertController, animated: true)

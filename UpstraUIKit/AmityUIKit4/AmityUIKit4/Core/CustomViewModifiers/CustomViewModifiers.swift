@@ -53,9 +53,17 @@ extension View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
     
-    // Assigns
+    // Assigns.
+    //
+    // Also gates the module. iOS has no page scaffold to hang this on — every
+    // isHidden() call in the framework passes an elementId, so nothing ever
+    // asked isExcluded("pageId/*/*") and a switched-off module hid the elements
+    // that happened to ask while the page around them still rendered. This is
+    // the one thing every page applies to its content with its own view config,
+    // so it is where the page-level question gets asked.
     func updateTheme(with config: AmityViewConfigController) -> some View {
         return self.modifier(ThemeUpdater(viewConfig: config))
+            .modifier(AmityModuleGate(viewConfig: config))
     }
     
     // Keyboard appear, disappear event
@@ -109,6 +117,15 @@ extension View {
     func captureViewFrameInWindow(onFrame: @escaping (CGRect) -> Void) -> some View {
         self.modifier(CaptureWindowFrameModifier(onFrame: onFrame))
     }
+    
+    func circularBackground(radius: CGFloat, color: Color) -> some View {
+        Circle()
+            .fill(color)
+            .frame(width: radius, height: radius)
+            .overlay(
+                self
+            )
+    }
 }
 
 // MARK: Button
@@ -133,6 +150,25 @@ extension Button {
       }
 }
 
+
+/// Renders nothing when the module owning this page or component is switched
+/// off, so a disabled feature is indistinguishable from one that was never
+/// built rather than a page with its buttons missing.
+struct AmityModuleGate: ViewModifier {
+
+    let viewConfig: AmityViewConfigController
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let configId = "\(viewConfig.pageId?.rawValue ?? "*")/"
+            + "\(viewConfig.componentId?.rawValue ?? "*")/*"
+        if AmityUIKitConfigController.shared.isExcluded(configId: configId) {
+            EmptyView()
+        } else {
+            content
+        }
+    }
+}
 
 struct ThemeUpdater: ViewModifier {
     
@@ -346,6 +382,30 @@ extension View {
             self
         }
     }
+
+    /// Applies half-sheet presentation style with drag indicator hidden.
+    /// On iOS 16+, sets detents to half (.fraction(0.5)) and full (.large).
+    /// On earlier versions, uses default sheet presentation.
+    @ViewBuilder
+    func halfSheetPresentation() -> some View {
+        if #available(iOS 16.0, *) {
+            self
+                .presentationDetents([.fraction(0.5), .large])
+                .presentationDragIndicator(.hidden)
+        } else {
+            self
+        }
+    }
+
+    /// Lets the user drag the keyboard down by scrolling. iOS 16+ only; no-op on earlier versions.
+    @ViewBuilder
+    func dismissKeyboardOnScroll() -> some View {
+        if #available(iOS 16.0, *) {
+            self.scrollDismissesKeyboard(.interactively)
+        } else {
+            self
+        }
+    }
 }
 
 class WindowFrameCaptureUIView: UIView {
@@ -412,8 +472,25 @@ struct CaptureWindowFrameModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(
             WindowFrameCaptureView(onFrame: onFrame)
-                .frame(width: 0, height: 0), alignment: .topLeading
+                .allowsHitTesting(false)
         )
     }
 }
 
+
+/// Page-level gate for the pages that do not route their content through
+/// `updateTheme(with:)`. Same question, asked where the modifier cannot reach:
+/// a module switched off renders nothing rather than a page with holes in it.
+struct AmityModuleGateView<Content: View>: View {
+
+    let pageId: PageId
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if AmityUIKitConfigController.shared.isExcluded(configId: "\(pageId.rawValue)/*/*") {
+            EmptyView()
+        } else {
+            content()
+        }
+    }
+}

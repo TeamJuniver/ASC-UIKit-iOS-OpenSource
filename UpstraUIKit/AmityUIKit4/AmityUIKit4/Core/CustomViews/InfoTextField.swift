@@ -30,8 +30,14 @@ struct InfoTextFieldModel {
     // If TextField need to be expandable
     var isExpandable: Bool = false
     
+    /// Number of lines supported when text field is expanded
+    var expandedLineLimit: Int = 7
+    
     // If TextField need to limit maximum character count
     var maxCharCount: Int?
+    
+    // If new lines are allowed
+    var allowNewLine: Bool = true
 }
 
 extension InfoTextField: AmityViewBuildable {
@@ -73,11 +79,11 @@ struct InfoTextField: View {
     private let descriptionTextAccessibilityId: String?
     private let charCountTextAccessibilityId: String?
     
-    private var alertColor: UIColor = UIColor(hex: "#FA4D30")
-    private var dividerColor: UIColor = UIColor(hex: "#EBECEF")
+    private var alertColor: UIColor = AmityUIKitConfigController.shared.getTheme().alertColor
+    private var dividerColor: UIColor = AmityUIKitConfigController.shared.getTheme().baseColorShade4
     private var titleTextColor: UIColor?
-    private var infoTextColor: UIColor = UIColor(hex: "#898E9E")
-    private var textFieldTextColor: UIColor = UIColor(hex: "#000000")
+    private var infoTextColor: UIColor = AmityUIKitConfigController.shared.getTheme().baseColorShade2
+    private var textFieldTextColor: UIColor = AmityFixedColor.shared.black
     
     init(data: Binding<InfoTextFieldModel>,
          text: Binding<String>,
@@ -108,11 +114,11 @@ struct InfoTextField: View {
                     .accessibilityIdentifier(titleTextAccessibilityId ?? "titleTextAccessibilityId")
                 
                 if data.isMandatory {
-                    Text(" *")
+                    Text(AmityLocalizedStringSet.General.requiredIndicator.localizedString)
                         .applyTextStyle(.titleBold(Color(alertColor)))
                 } else {
                     if data.showOptionalTitle {
-                        Text(" (Optional)")
+                        Text(AmityLocalizedStringSet.General.optionalLabel.localizedString)
                             .applyTextStyle(.caption(Color(infoTextColor)))
                     }
                 }
@@ -124,17 +130,21 @@ struct InfoTextField: View {
                         .accessibilityIdentifier(charCountTextAccessibilityId ?? "charCountTextAccessibilityId")
                 }
             }
-            .padding(.bottom, 5)
-            
+            .padding(.bottom, 4)
+
             textField
-                .lineLimit(data.isExpandable ? 7 : 1)
+                .lineLimit(data.isExpandable ? data.expandedLineLimit : 1)
                 .textFieldStyle(PlainTextFieldStyle())
-                .frame(minHeight: 34)
+                .frame(minHeight: 20)
                 .onChange(of: text) { newText in
                     guard let limitedCharCount = data.maxCharCount else { return }
                     charCount = newText.utf16Count
                     if charCount >= limitedCharCount {
                         text = newText.utf16Prefix(limitedCharCount)
+                    }
+                    
+                    if !data.allowNewLine {
+                        text = newText.replacingOccurrences(of: "\n", with: "")
                     }
                 }
                 .onAppear {
@@ -144,14 +154,13 @@ struct InfoTextField: View {
                         text = text.utf16Prefix(limitedCharCount)
                     }
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 16)
                 .accessibilityIdentifier(textFieldAccessibilityId ?? "textFieldAccessibilityId")
-            
+
             Rectangle()
                 .frame(height: 1)
                 .foregroundColor(Color(textFieldLineColor))
-                .padding(.top, 6)
-            
+
             if !(data.infoMessage ?? "").isEmpty || !(data.errorMessage ?? "").isEmpty && !isValid {
                 Text(isValid ? (data.infoMessage ?? "") : (data.errorMessage ?? data.infoMessage ?? ""))
                     .applyTextStyle(.caption(isValid ? Color(infoTextColor) : Color(alertColor)))

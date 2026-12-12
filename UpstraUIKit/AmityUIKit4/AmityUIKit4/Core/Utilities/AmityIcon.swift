@@ -19,7 +19,7 @@ enum AmityIcon: String, ImageResourceProvider {
     case statusSuccessIcon = "statusSuccessIcon"
     case statusWarningIcon = "statusWarningIcon"
     case statusLoadingIcon = "statusLoadingIcon"
-    case toastStatusWarningIcon = "toastStatusWarningIcon"
+    case statusInfoIcon = "statusInfoIcon"
     case defaultCommunityAvatar = "defaultCommunityAvatar"
     case flagIcon = "flagIcon"
     case unflagIcon = "unflagIcon"
@@ -44,7 +44,9 @@ enum AmityIcon: String, ImageResourceProvider {
     case hyperLinkIcon = "hyperLinkIcon"
     case hyperLinkBlueIcon = "hyperLinkBlueIcon"
     case trashBinRedIcon = "trashBinRedIcon"
-    case likeReactionIcon = "likeReactionIcon"
+    // Ringed variant reads correctly on dark surfaces; the plain one is used in light mode.
+    case likeReactionIcon = "socialReactionLike"
+    case likeReactionPlainIcon = "likeReactionIcon"
     
     // AmityViewStoryPage Icons
     case verifiedWhiteBadge = "verifiedWhiteBadge"
@@ -63,6 +65,7 @@ enum AmityIcon: String, ImageResourceProvider {
     case replyArrowIcon = "replyArrowIcon"
     case deletedMessageIcon = "deletedMessageIcon"
     case editCommentIcon = "editCommentIcon"
+    case editPostEvent = "editPostEvent"
     case moderatorBadgeIcon = "moderatorBadgeIcon"
     case commentFailedIcon = "failedCommentIcon"
     
@@ -80,6 +83,7 @@ enum AmityIcon: String, ImageResourceProvider {
         case membersCount = "membersCountIcon"
         
         case emptyStateMessage = "emptyStateMessage"
+        case bannedFromChatIcon = "chatGroupBanned"
         case greyRetryIcon = "greyRetryIcon"
         case chatAvatarProfilePlaceholder = "chatAvatarProfilePlaceholder"
         case mentionAll = "mentionAll"
@@ -96,18 +100,119 @@ enum AmityIcon: String, ImageResourceProvider {
         case mutedIcon = "mutedIcon"
         case unknownReaction = "reactionUnknown"
         case sendActionIcon = "sendActionIcon"
+
+        // Chat v4
+        case videoPlayButtonIcon = "chatVideoPlayButton"
+        case videoReplyPlayIcon = "chatVideoReplyPlay"
+        case openMediaSectionIcon = "chatOpenMediaSection"
+        case closeMediaSectionIcon = "chatCloseMediaSection"
+        case sendDisabledIcon = "sendIconDisable"
+        case editMessageIcon = "chatEditMessageIcon"
+        case saveImageIcon = "chatSaveImageIcon"
+        case previewDeletedMessageIcon = "chatPreviewDeletedMessage"
+        case previewImageMessageIcon = "chatPreviewImageMessage"
+        case previewVideoMessageIcon = "chatPreviewVideoMessage"
+        case imagePlaceholderIcon = "chatImagePlaceholder"
+        case deletedUserAvatarIcon = "chatDeletedUserAvatar"
+        case roomMentionIcon = "chatRoomMention"
+        case seeMoreArrowIcon = "chatSeeMoreArrow"
+        case mediaMessageErrorIcon = "chatMediaMessageError"
+
+        // Headers / nav
+        case backButtonIcon = "chatBackButton"
+        case circularBackButtonIcon = "chatCircularBackButton"
+        case ellipsisIcon = "chatEllipsis"
+        case closeButtonIcon = "chatCloseButton"
+        case navSearchIcon = "chatNavSearch"
+        case searchButtonIcon = "chatSearchButton"
+        case grayCloseIcon = "chatGrayClose"
+
+        // Mute / flag / block
+        case muteIcon = "chatMute"
+        case unmuteIcon = "chatUnmute"
+        case flagIcon = "chatFlag"
+        case unflagIcon = "chatUnflag"
+        case blockUserIcon = "chatBlockUser"
+        case manageBlockedIcon = "chatManageBlocked"
+
+        // Avatar placeholders
+        case userAvatarPlaceholderIcon = "chatUserAvatarPlaceholder"
+        case groupAvatarPlaceholderIcon = "chatGroupAvatarPlaceholder"
+        case privateChannelIcon = "chatPrivateChannelIcon"
+
+        // Camera
+        case cameraIcon = "chatCamera"
+        case cameraButtonIcon = "chatCameraButton"
+
+        // Group / members
+        case createGroupIcon = "chatCreateGroup"
+        case createGroupPrivateIcon = "chatCreateGroupPrivate"
+        case createGroupPublicIcon = "chatCreateGroupPublic"
+        case imageButtonIcon = "chatImageButton"
+        case addMemberIcon = "chatAddMember"
+        case addImageIcon = "chatAddImage"
+        case plusIcon = "chatPlus"
+        case groupMembersIcon = "chatGroupMembers"
+        case mutedMemberIcon = "chatMutedMember"
+        case threeDotVerticalIcon = "chatThreeDotVertical"
+        case searchUserIcon = "chatSearchUser"
+        case searchNotFoundIcon = "chatSearchNotFound"
+
+        // Archived / home / search
+        case archivedMenuIcon = "chatArchivedMenu"
+        case archivedEmptyIcon = "chatArchivedEmpty"
+        case homeOptionIcon = "chatHomeOption"
+        case createButtonIcon = "chatCreateButton"
+        case chatCreationButton = "chatCreationButton"
+        case emptyStateIcon = "chatEmptyState"
+        case startSearchIcon = "chatStartSearch"
+        case searchErrorIcon = "chatSearchError"
+        // Arrows / misc
+        case downArrowIcon = "chatDownArrow"
+        case rightArrowIcon = "chatRightArrow"
+        case checkmarkIcon = "chatCheckmark"
+        case linkBlueIcon = "chatLinkBlue"
+
+        // Bubble actions / message screen
+        case banMemberButtonIcon = "chatBanMemberButton"
+        case moderatorBadgeIcon = "chatModeratorBadge"
+        case deletedMessageIcon = "chatDeletedMessageIcon"
+        case errorMessageIcon = "chatErrorMessage"
+        case muteMemberButtonIcon = "chatMuteMemberButton"
+        case unmuteMemberButtonIcon = "chatUnmuteMemberButton"
+        case messageCopyIcon = "chatMessageCopy"
+        case linkPreviewErrorIcon = "chatLinkPreviewError"
+        case promoteMemberButtonIcon = "chatPromoteMemberButton"
+        case removeMemberButtonIcon = "chatRemoveMemberButton"
+        case replyButtonIcon = "chatReplyMessage"
+        case replyMessageActionIcon = "chatReplyButton"
+        case reportMessageErrorIcon = "chatReportMessageError"
+        case reportUserButtonIcon = "chatReportUserButton"
+        case unreportUserButtonIcon = "chatUnreportUserButton"
+
+        // Group settings
+        case editMemberPermissionIcon = "chatEditMemberPermission"
+        case editGroupNotificationIcon = "chatEditGroupNotification"
+        case editGroupProfileIcon = "chatEditGroupProfile"
+        case groupMemberListButtonIcon = "chatGroupMemberListButton"
+        case bannedMemberNotFoundIcon = "chatBannedMemberNotFound"
+        case channelArchiveIcon = "chatChannelArchive"
+        case channelUnarchiveIcon = "chatChannelUnarchive"
+        case archiveBadgeIcon = "chatArchiveBadge"
     }
     
     // MARK: Social
     case searchIcon = "searchIcon"
     case plusIcon = "plusIcon"
     case emptyNewsFeedIcon = "emptyNewsFeedIcon"
+    case endOfFeedCheckIcon = "endOfFeedCheckIcon"
     case exploreIcon = "exploreIcon"
     case arrowIcon = "arrowIcon"
     case likeActionIcon = "likeActionIcon"
     case commentActionIcon = "commentActionIcon"
     case shareActionIcon = "shareActionIcon"
     case videoControlIcon = "videoControlIcon"
+    case watchAgainIcon = "watchAgainIcon"
     case circleCloseIcon = "circleCloseIcon"
     case previewLinkDefaultIcon = "previewLinkDefaultIcon"
     case triangleErrorIcon = "triangleErrorIcon"
@@ -116,16 +221,19 @@ enum AmityIcon: String, ImageResourceProvider {
     case createPollMenuIcon = "createPollMenuIcon"
     case createLivestreamMenuIcon = "createLivestreamMenuIcon"
     case createClipMenuIcon = "createClipMenuIcon"
+    case createEventMenuIcon = "createEventMenuIcon"
     case cameraAttatchmentIcon = "cameraAttatchmentIcon"
     case photoAttatchmentIcon = "photoAttatchmentIcon"
     case videoAttatchmentIcon = "videoAttatchmentIcon"
     case attatchmentIcon = "attatchmentIcon"
     case downArrowIcon = "downArrowIcon"
+    case viewMoreReplyArrowIcon = "viewMoreReplyArrowIcon"
     case noSearchableIcon = "noSearchableIcon"
     case defaultSearchIcon = "defaultSearchIcon"
     case mediaUploadErrorIcon = "mediaUploadErrorIcon"
     case starIcon = "starIcon"
     case infoIcon = "infoIcon"
+    case amityIcWarningDocument = "amityIcWarningDocument"
     case adAvatarPlaceholder = "adAvatarPlaceholder"
     case upArrowIcon = "upArrowIcon"
     case communityProfilePlaceholder = "communityProfilePlaceholder"
@@ -144,11 +252,13 @@ enum AmityIcon: String, ImageResourceProvider {
     case communityCategoryPlaceholder = "categoriesPlaceholder"
     case communityPlaceholder = "communityPlaceholder"
     case communityThumbnail = "communityThumbnail"
+    case communityThumbnailIcon = "communityThumbnailIcon"
     case emptyStateExplore = "emptyStateExplore"
     case communityNotFoundIcon = "communityNotFoundIcon"
     case pendingInvitationIcon = "pendingInvitationIcon"
     case videoNotAvailableIcon = "videoNotAvailableIcon"
     case imageNotAvailableIcon = "imageNotAvailableIcon"
+    case inviteUserIcon = "inviteUserIcon"
 
     case brandBadge = "brandBadgeIcon"
     case globeIcon = "globeIcon"
@@ -221,6 +331,26 @@ enum AmityIcon: String, ImageResourceProvider {
     case imagePollOption = "imagePollOption"
     case imagePollOptionSelected = "imagePollOptionSelected"
     case pollImageNotAvailableIcon = "pollImageNotAvailableIcon"
+    case externalPlatformIcon = "externalPlatformIcon"
+    case eventLocationIcon = "eventLocationIcon"
+    case mediaFeedIcon = "mediaFeedIcon"
+    case eventEmptyStateIcon = "eventEmptyStateIcon"
+    case eventImagePlaceholder = "eventImagePlaceholder"
+    case eventHostBadge = "eventHostBadge"
+    case eventDiscussionTabIcon = "eventDiscussionTabIcon"
+    case copyTextIcon = "copyTextIcon"
+    case eventAddToCalendarIcon = "eventAddToCalendarIcon"
+    case addToCalendarButtonIcon = "addToCalendarButtonIcon"
+    case communityPeopleIcon = "communityPeopleIcon"
+    case eventAttendeeIcon = "eventAttendeeIcon"
+    case eventRSVPBellIcon = "eventRSVPBellIcon"
+    case eventGoingIcon = "eventGoingIcon"
+    case eventNotGoingIcon = "eventNotGoingIcon"
+    case tagIcon = "tagIcon"
+    case productTagFilledIcon = "productTagFilledIcon"
+    case livestreamPostPlayerActionButton = "livestream_post_player_action_button"
+    case postPlayerActionButton = "video_post_player_action_button"
+    case notiLiveBadge = "noti_live_badge"
     
     // Livestream icons
     enum LiveStream: String, ImageResourceProvider {
@@ -231,12 +361,28 @@ enum AmityIcon: String, ImageResourceProvider {
         case thumbnail = "ic_thumbnail"
         case switchCamera = "ic_camera_flip"
         case disabledChatIcon = "disabledChatIcon"
+        case mic = "micIcon"
+        case unmuteMic = "unmuteMicIcon"
         
         case terminatedPageStreamer = "livestream_terminated_streaming"
         case terminatedPageWatcher = "livestream_terminated_watching"
         case terminatedContentViewer = "livestream_terminated_trash"
         case terminatedContentPlayback = "livestream_terminated_block"
         case menu = "livestreamMenuIcon"
+        case hostIcon = "streamHostIcon"
+        case leaveIcon = "leaveIcon"
+        case productTaggingIcon = "livestreamProductTaggingIcon"
+        case emptyProductTaggingIcon = "emptyProductTaggingIcon"
+        case productTagImagePlaceholderIcon = "productTagImagePlaceholderIcon"
+        case livestreamPinProductIcon = "livestreamPinProductIcon"
+        case livestreamFilledPinProductIcon = "livestreamFilledPinProductIcon"
+        case pinnedLivestreamMessage = "pinned_livestream_message"
+        case unpinnedLivestreamMessage = "unpinned_livestream_message"
+        case livestreamAddThumbnailButtonIcon = "livestreamAddThumbnailButtonIcon"
+        case playIcon = "ic_play"
+        case pauseIcon = "ic_pause"
+        case backward10s = "ic_arrow_rotate_left_10_r"
+        case forward10s = "ic_arrow_rotate_right_10_r"
     }
     
     enum Reaction: String, ImageResourceProvider {
@@ -253,19 +399,54 @@ enum AmityIcon: String, ImageResourceProvider {
     }
     
     func getImage() -> UIImage? {
-        return UIImage(named: self.rawValue, in: AmityUIKit4Manager.bundle, compatibleWith: nil)
+        return AmityIcon.loadImage(name: self.rawValue)
     }
     
     func getImageResource() -> ImageResource {
-        return ImageResource(name: self.rawValue, bundle: AmityUIKit4Manager.bundle)
+        return AmityIcon.loadImageResource(name: self.rawValue)
     }
     
     static func getImage(named: String) -> UIImage? {
-        return UIImage(named: named, in: AmityUIKit4Manager.bundle, compatibleWith: nil)
+        return AmityIcon.loadImage(name: named)
     }
     
     static func getImageResource(named: String) -> ImageResource {
-        return ImageResource(name: named, bundle: AmityUIKit4Manager.bundle)
+        return AmityIcon.loadImageResource(name: named)
+    }
+    
+    // MARK: - Centralized Image Loading Helpers
+    
+    /// Loads an image from UIKit4 bundle first, falls back to custom asset bundle
+    /// - Parameter named: The image name
+    /// - Returns: UIImage if found, nil otherwise
+    static func loadImage(name: String) -> UIImage? {
+        // First try UIKit4 bundle
+        if let image = UIImage(named: name, in: AmityUIKit4Manager.bundle, compatibleWith: nil) {
+            return image
+        }
+        // Fallback to custom asset bundle if available
+        if let customBundle = AmityUIKit4Manager.customAssetBundle {
+            return UIImage(named: name, in: customBundle, compatibleWith: nil)
+        }
+        
+        return UIImage(named: name, in: AmityUIKit4Manager.bundle, compatibleWith: nil)
+    }
+    
+    /// Loads an ImageResource from UIKit4 bundle first, falls back to custom asset bundle
+    /// - Parameter named: The image name
+    /// - Returns: ImageResource from the appropriate bundle
+    static func loadImageResource(name: String) -> ImageResource {
+        // First try UIKit4 bundle
+        if UIImage(named: name, in: AmityUIKit4Manager.bundle, compatibleWith: nil) != nil {
+            return ImageResource(name: name, bundle: AmityUIKit4Manager.bundle)
+        }
+        // Fallback to custom asset bundle if available
+        if let customBundle = AmityUIKit4Manager.customAssetBundle,
+           UIImage(named: name, in: customBundle, compatibleWith: nil) != nil {
+            return ImageResource(name: name, bundle: customBundle)
+        }
+        // If not found anywhere, still return UIKit4 bundle (will show placeholder/missing image)
+        return ImageResource(name: name, bundle: AmityUIKit4Manager.bundle)
     }
     
 }
@@ -278,10 +459,10 @@ protocol ImageResourceProvider: RawRepresentable {
 extension ImageResourceProvider where Self.RawValue == String {
     
     var imageResource: ImageResource {
-        ImageResource(name: self.rawValue, bundle: AmityUIKit4Manager.bundle)
+        AmityIcon.loadImageResource(name: self.rawValue)
     }
     
     var image: UIImage? {
-        UIImage(named: self.rawValue, in: AmityUIKit4Manager.bundle, compatibleWith: nil)
+        AmityIcon.loadImage(name: self.rawValue)
     }
 }

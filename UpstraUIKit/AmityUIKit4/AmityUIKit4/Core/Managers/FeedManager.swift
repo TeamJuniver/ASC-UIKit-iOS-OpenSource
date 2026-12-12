@@ -9,12 +9,16 @@ import Foundation
 import AmitySDK
 
 class FeedManager {
-    private let feedRepository = AmityFeedRepository(client: AmityUIKitManagerInternal.shared.client)
+    private let feedRepository = AmityFeedRepository()
     
     func getGlobalFeedPosts() -> AmityCollection<AmityPost> {
         feedRepository.getGlobalFeed()
     }
-    
+
+    func getForYouFeedPosts() -> AmityCollection<AmityPost> {
+        feedRepository.getForYouFeed()
+    }
+
     func getGlobalFeedPosts(dataTypes: Set<String>) -> AmityCollection<AmityPost> {
         feedRepository.getGlobalFeed(dataTypes: dataTypes)
     }

@@ -109,15 +109,15 @@ public struct AmityLiveChatMessageList: AmityComponentView {
                             .frame(width: 20, height: 20)
                             .padding(.horizontal, 16)
                         Text(messageListViewModel.muteState.localizedString)
+                            .applyTextStyle(.body(Color(viewConfig.theme.baseColorShade1)))
                             .padding(.trailing, 16)
-                            .font(.system(size: 15))
-                            .foregroundColor(Color(viewConfig.theme.baseColorShade1))
                     }
                     
                 }
                 .padding(.bottom, 16)
                 .opacity(messageListViewModel.initialQueryState != .success ? 0 : 1)
-                .isHidden(messageListViewModel.muteState == .none || messageListViewModel.hasModeratorPermission)
+                .isHidden(!messageListViewModel.isComposerMuted)
+                .accessibilityIdentifier(AccessibilityID.Chat.MessageComposer.muteBanner)
             }
             .alert(isPresented: $showDeleteAlert, content: {
                 Alert(title: Text(AmityLocalizedStringSet.Chat.deleteAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Chat.deleteAlertMessage.localizedString), primaryButton: .cancel(), secondaryButton: .destructive(Text(AmityLocalizedStringSet.Chat.deleteButton.localizedString), action: {
@@ -180,13 +180,26 @@ public struct AmityLiveChatMessageList: AmityComponentView {
             messageListViewModel.reportMessage(messageId: message.id)
         },onUnReport: { message in
             messageListViewModel.unReportMessage(messageId: message.id)
+        }, onSaveVideo: { message in
+            guard let url = message.videoDownloadURL else { return }
+            MessageMediaSaver.saveVideo(from: url) { success in
+                let key = success
+                    ? AmityLocalizedStringSet.Chat.SaveMedia.videoSuccess
+                    : AmityLocalizedStringSet.Chat.SaveMedia.videoFailed
+                chatViewModel.showToastMessage(message: key.localizedString, style: success ? .success : .warning)
+            }
         })
         
         defaultActions.showReaction = { message in
             self.messageListViewModel.selectedMessage = message
             self.showReactionSheet.toggle()
         }
-        
+        // Read the delete permission live from the view model at tap time (avoids the stale
+        // per-message flag). Gated on DELETE_MESSAGE.
+        defaultActions.canDeleteOtherMessage = { [weak messageListViewModel] in
+            messageListViewModel?.canDeleteMessage ?? false
+        }
+
         messageListViewModel.messageAction = defaultActions
     }
 }

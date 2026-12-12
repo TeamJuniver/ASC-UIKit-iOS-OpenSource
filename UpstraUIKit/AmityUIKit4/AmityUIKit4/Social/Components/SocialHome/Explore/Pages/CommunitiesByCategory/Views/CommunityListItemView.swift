@@ -15,18 +15,25 @@ struct CommunityListItemView: View {
     var community: AmityCommunityModel
     var shouldOverlayImage: Bool = false
     var showJoinButton = true
-    
+
+    @State private var isImageLoaded = false
+
     var body: some View {
         HStack {
-            AsyncImage(placeholder: AmityIcon.communityThumbnail.imageResource, url: URL(string: community.avatarURL), contentMode: .fill)
+            AsyncImage(placeholderView: {
+                ZStack {
+                    Color(viewConfig.theme.secondaryColorShade3)
+                    
+                    Image(AmityIcon.communityThumbnailIcon.imageResource)
+                }.applyDefaultThumbnailGradient(isVisible: true)
+            }, url: URL(string: community.avatarURL), contentMode: .fill)
+                .onLoaded { isImageLoaded = $0 }
                 .accessibilityLabel(AccessibilityID.Social.Explore.communityImage)
                 .frame(width: 80, height: 80)
                 .clipped()
                 .cornerRadius(8, corners: .allCorners)
-                .overlay(
-                    LinearGradient(colors: [Color.black.opacity(0.4), Color.black.opacity(0)], startPoint: .bottom, endPoint: .top)
-                        .cornerRadius(8, corners: .allCorners).opacity(shouldOverlayImage ? 1 : 0)
-                    , alignment: .center)
+                .applyDefaultThumbnailGradient(isVisible: shouldOverlayImage && isImageLoaded)
+
             
             CommunityInfoView(community: community, showJoinButton: showJoinButton)
                 .padding(.horizontal, 8)
@@ -112,7 +119,7 @@ struct CommunityInfoView: View {
                                             Log.add(event: .success, "Join request cancelled for community \(community.displayName)")
                                         } catch let error {
                                             Log.warn("Error while cancelling join request \(error)")
-                                            Toast.showToast(style: .success, message: "Failed to cancel your request. Please try again.")
+                                            Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityJoinCancelRequestFailedToast.localizedString)
                                         }
                                     } else {
                                         joinAction()
@@ -127,7 +134,7 @@ struct CommunityInfoView: View {
             .frame(height: 48)
             .alert(isPresented: $showLeaveCommunityAlert) {
                 
-                Alert(title: Text(AmityLocalizedStringSet.Social.communityLeaveAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Social.communityLeaveAlertPendingRequestMessage.localizedString), primaryButton: .cancel(), secondaryButton: .destructive(Text(AmityLocalizedStringSet.General.leave.localizedString), action: {
+                Alert(title: Text(AmityLocalizedStringSet.Social.communitySettingLeaveCommunityAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Social.communityLeaveAlertPendingRequestMessage.localizedString), primaryButton: .cancel(), secondaryButton: .destructive(Text(AmityLocalizedStringSet.Social.leave.localizedString), action: {
                     
                     Task { @MainActor in
                         let isSuccess = try await viewModel.leaveCommunity(communityId: community.communityId)
@@ -145,7 +152,7 @@ struct CommunityInfoView: View {
             if isJoined {
                 let isSuccess = try await viewModel.leaveCommunity(communityId: communityId)
                 Log.add(event: .info, "Leaving Community Status: \(isSuccess)")
-                Toast.showToast(style: .success, message: "You unjoined \(community.displayName)!")
+                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityUnjoinedToast.localized(arguments: community.displayName))
             } else {
                 do {
                     let result = try await community.object.join()
@@ -159,7 +166,7 @@ struct CommunityInfoView: View {
                         break
                     }
                 } catch {
-                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityJoinToastErrorMessage.localizedString)
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityJoinFailedToast.localizedString)
                 }
             }
         }
@@ -207,7 +214,7 @@ struct CommunityJoinButton: View {
                     .scaledToFit()
                     .frame(width: 16, height: 16)
                 
-                Text("Pending")
+                Text(AmityLocalizedStringSet.General.pending.localizedString)
                     .applyTextStyle(.captionBold(Color(viewConfig.theme.baseColor)))
             }
         }
@@ -274,10 +281,10 @@ struct CommunityJoinButton: View {
 
 
 class CommunityInfoViewModel: ObservableObject {
-    
-    let repository = AmityCommunityRepository(client: AmityUIKit4Manager.client)
-    
-    func leaveCommunity(communityId: String) async throws -> Bool {
+
+    let repository = AmityCommunityRepository()
+
+    func leaveCommunity(communityId: String) async throws {
         try await repository.leaveCommunity(withId: communityId)
     }
 }

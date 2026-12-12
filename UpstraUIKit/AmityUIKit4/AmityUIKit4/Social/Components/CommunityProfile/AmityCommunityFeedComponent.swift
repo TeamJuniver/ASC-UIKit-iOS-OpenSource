@@ -46,10 +46,6 @@ public struct AmityCommunityFeedComponent: AmityComponentView {
                 ForEach(0..<5, id: \.self) { index in
                     VStack(spacing: 0) {
                         PostContentSkeletonView()
-                        
-                        Rectangle()
-                            .fill(Color(viewConfig.theme.baseColorShade4))
-                            .frame(height: 8)
                     }
                     .listRowInsets(EdgeInsets())
                     .modifier(HiddenListSeparator())
@@ -121,6 +117,12 @@ public struct AmityCommunityFeedComponent: AmityComponentView {
     }
     
     public var body: some View {
+        feedContent
+            .hostsFeedAutoPlay()
+    }
+
+    @ViewBuilder
+    private var feedContent: some View {
         ZStack(alignment: .top) {
             getPostListView()
                 .isHidden(postFeedViewModel.postItems.isEmpty && postFeedViewModel.feedLoadingStatus == .loaded)
@@ -132,8 +134,8 @@ public struct AmityCommunityFeedComponent: AmityComponentView {
     }
     
     func handlePostTap(model: AmityPostModel, context: AmityPostContentComponent.Context?) {
-        
-        if model.dataTypeInternal == .clip {
+
+        if model.dataTypeInternal == .clip, context?.isClipPost == true {
             // Extract media first
             if let media = model.medias.first, let mediaURL = URL(string: media.clip?.fileURL ?? "") {
                 

@@ -36,6 +36,7 @@ struct AmityMentionUserListView: View {
             }
         }
         .frame(height: listHeight)
+        .keyboardTapOutsideSkip()
     }
     
     struct Configuration: UIKitConfigurable {
@@ -71,6 +72,7 @@ struct AmityMentionUserItemView: View {
                 
                 Text(user.displayName)
                     .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
+                    .lineLimit(1)
                     .padding(.leading, 8)
                     .accessibilityIdentifier(AccessibilityID.Chat.MentionList.userDisplayName)
                 
@@ -91,6 +93,7 @@ struct AmityMentionUserItemView: View {
                 }
             }
         })
+        .accessibilityIdentifier(user.isChannelMention ? AccessibilityID.Chat.MentionList.notifyEveryone : AccessibilityID.Chat.MentionList.userDisplayName)
         .frame(height: 52)
         .padding(.horizontal, 10)
         //.padding(10) // Height for each row is 52

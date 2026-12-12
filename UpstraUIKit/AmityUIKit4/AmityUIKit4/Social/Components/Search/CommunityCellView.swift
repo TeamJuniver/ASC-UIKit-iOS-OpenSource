@@ -13,6 +13,7 @@ struct CommunityCellView: View {
     private let community: AmityCommunityModel
     private let pageId: PageId?
     private let componentId: ComponentId?
+    @State private var isImageLoaded = false
     
     init(community: AmityCommunityModel, pageId: PageId? = nil, componentId: ComponentId? = nil) {
         self.community = community
@@ -28,12 +29,23 @@ struct CommunityCellView: View {
     private func getCommunityView(_ model: AmityCommunityModel) -> some View {
         
         HStack(spacing: 16) {
-            AsyncImage(placeholder: AmityIcon.communityThumbnail.imageResource, url: URL(string: model.avatarURL))
+            AsyncImage(placeholderView: {
+                ZStack {
+                    Color(viewConfig.theme.secondaryColorShade3)
+                        .applyDefaultThumbnailGradient(isVisible: false)
+                    
+                    Image(AmityIcon.communityThumbnailIcon.imageResource)
+                }
+
+            },
+                url: URL(string: model.avatarURL))
+                .onLoaded { isImageLoaded = $0 }
                 .frame(size: CGSize(width: 80, height: 80))
                 .clipped()
-                .cornerRadius(8, corners: .allCorners)
+                .cornerRadius(4, corners: .allCorners)
                 .isHidden(viewConfig.isHidden(elementId: .communityAvatar))
                 .accessibilityIdentifier(AccessibilityID.Social.MyCommunities.communityAvatar)
+                .applyDefaultThumbnailGradient(isVisible: isImageLoaded)
             
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 2) {
@@ -71,7 +83,7 @@ struct CommunityCellView: View {
                         .accessibilityIdentifier(AccessibilityID.Social.MyCommunities.communityCategoryName)
                 }
                 
-                Text("\(model.membersCount.formattedCountString) members")
+                Text(model.membersCount == 1 ? AmityLocalizedStringSet.Social.communityMemberCountSingular.localized(arguments: model.membersCount.formattedCountString) : AmityLocalizedStringSet.Social.communityMemberCountPlural.localized(arguments: model.membersCount.formattedCountString))
                     .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade1)))
                     .lineLimit(1)
                     .isHidden(viewConfig.isHidden(elementId: .communityMembersCount))

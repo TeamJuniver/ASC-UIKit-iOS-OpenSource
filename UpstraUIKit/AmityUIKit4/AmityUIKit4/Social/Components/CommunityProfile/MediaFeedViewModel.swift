@@ -41,7 +41,6 @@ class MediaFeedViewModel: ObservableObject {
     
     @Published var showMediaViewer: Bool = false
     var selectedMediaIndex: Int = 0
-    var videoURL: URL? = nil
     
     // Parent Post Id : Post
     var postsCache: [String: AmityPost] = [:]
@@ -84,7 +83,7 @@ class MediaFeedViewModel: ObservableObject {
     }
     
     // Used for querying videos & clip feed
-    func loadMediaFeed(feedTab: VideoFeedTab, feedSources: [AmityFeedSource]? = nil) {
+    func loadMediaFeed(feedTab: VideoFeedType, feedSources: [AmityFeedSource]? = nil) {
         if let feedSources {
             currentFeedSources = feedSources
         }
@@ -107,6 +106,10 @@ class MediaFeedViewModel: ObservableObject {
     }
     
     private func loadFollowInfo(userId: String, queryOptions: AmityPostQueryOptions, isClipFeed: Bool) {
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.userRelationship) else {
+            loadPosts(queryOptions, isClipFeed: isClipFeed)
+            return
+        }
         if AmityUIKitManagerInternal.shared.currentUserId == userId {
             myFollowInfoObject = userManager.getMyFollowInfo()
             cancellable = myFollowInfoObject?.$snapshot
@@ -122,6 +125,10 @@ class MediaFeedViewModel: ObservableObject {
     }
     
     private func loadUserFollowInfo(userId: String, dataTypes: [AmityPostDataType], isClipFeed: Bool) {
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.userRelationship) else {
+            loadUserPosts(userId: userId, isClipFeed: isClipFeed, dataTypes: dataTypes)
+            return
+        }
         userFollowInfoObject = userManager.getFollowInfo(withId: userId)
         userFollowInfoToken = userFollowInfoObject?.observe({ [weak self] liveObject, error in
             guard let self else { return }
@@ -144,7 +151,7 @@ class MediaFeedViewModel: ObservableObject {
     private func loadUserPosts(userId: String, isClipFeed: Bool, dataTypes: [AmityPostDataType]) {
 
         postCollection = feedManager.getUserFeed(userId: userId, feedSources: currentFeedSources, dataTypes: dataTypes, matchingOnlyParentPost: false)
-        token = postCollection?.observe({ [weak self] (collection, changes, error) in
+        token = postCollection?.observe({ [weak self] (collection, error) in
             guard let self else { return }
             
             if let error {
@@ -166,25 +173,21 @@ class MediaFeedViewModel: ObservableObject {
                 self.debouner.run {
                     self.emptyFeedState = nil
                     
-                    if isClipFeed {
-                        let idsToFetch: [String] = snapshots.compactMap { post in
-                            let parentId = post.parentPostId ?? ""
-                            if let _ = self.postsCache[parentId] {
-                                return nil
-                            } else {
-                                return parentId
-                            }
-                        }
-                        
-                        if idsToFetch.isEmpty {
-                            self.processMedias(posts: snapshots)
+                    let idsToFetch: [String] = snapshots.compactMap { post in
+                        let parentId = post.parentPostId ?? ""
+                        if let _ = self.postsCache[parentId] {
+                            return nil
                         } else {
-                            self.fetchParentPosts(ids: idsToFetch) {
-                                self.processMedias(posts: snapshots)
-                            }
+                            return parentId
                         }
-                    } else {
+                    }
+                    
+                    if idsToFetch.isEmpty {
                         self.processMedias(posts: snapshots)
+                    } else {
+                        self.fetchParentPosts(ids: idsToFetch) {
+                            self.processMedias(posts: snapshots)
+                        }
                     }
                 }
             }
@@ -198,7 +201,7 @@ class MediaFeedViewModel: ObservableObject {
     // Investigate further to remove debouncer.
     private func loadPosts(_ queryOptions: AmityPostQueryOptions, isClipFeed: Bool) {
         postCollection = postManager.getPosts(options: queryOptions)
-        token = postCollection?.observe({ [weak self] (collection, changes, error) in
+        token = postCollection?.observe({ [weak self] (collection, error) in
             guard let self else { return }
             
             if let error {
@@ -245,7 +248,11 @@ class MediaFeedViewModel: ObservableObject {
     }
     
     func processMedias(posts: [AmityPost]) {
-        let allItems = posts.flatMap { post -> [AmityMedia] in
+        // Exclude posts pending admin review (or otherwise not yet published) —
+        // their media must not appear in the user/community media gallery.
+        let publishedPosts = posts.filter { $0.getFeedType() == .published }
+
+        let allItems = publishedPosts.flatMap { post -> [AmityMedia] in
             let model = AmityPostModel(post: post)
             return model.medias
         }
@@ -271,10 +278,9 @@ class MediaFeedViewModel: ObservableObject {
     
     func fetchParentPosts(ids: [String], completion: @escaping () -> Void) {
         Log.add(event: .info, "Fetching parent posts \(ids)")
-        parentPostsToken = postManager.getPosts(ids: ids).observe { [weak self] liveCollection, _, error in
+        parentPostsToken = postManager.getPosts(ids: ids).observe { [weak self] liveCollection, error in
             guard let self, liveCollection.dataStatus == .fresh else { return }
             
-            Log.add(event: .info, "Fetched parent posts: \(liveCollection.count())")
             parentPostsToken?.invalidate()
             parentPostsToken = nil
             
@@ -345,8 +351,10 @@ class MediaFeedViewModel: ObservableObject {
             }
         }
     }
+    
     func getClipContent(at index: Int) -> AmityPostModel.ClipContent? {
-        guard let postCollection, let post = postCollection.object(at: index) else { return nil }
+        guard let postCollection else { return nil }
+        let post = postCollection.snapshots[index]
         
         let model = AmityPostModel(post: post)
         
@@ -358,7 +366,8 @@ class MediaFeedViewModel: ObservableObject {
     }
 
     func getVideoContent(at index: Int) -> AmityPostModel? {
-        guard let postCollection, let post = postCollection.object(at: index) else { return nil }
+        guard let postCollection else { return nil }
+        let post = postCollection.snapshots[index]
         
         let model = AmityPostModel(post: post)
         

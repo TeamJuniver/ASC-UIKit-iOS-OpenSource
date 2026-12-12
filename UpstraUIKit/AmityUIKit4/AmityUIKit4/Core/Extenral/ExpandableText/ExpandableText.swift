@@ -43,6 +43,7 @@ public struct ExpandableText: View {
     internal var moreButtonFont: Font?
     internal var moreButtonColor: Color = .accentColor
     internal var attributedColor: UIColor = UIColor.systemBlue
+    internal var highlightsBgColor: UIColor = UIColor.systemBlue
     internal var backgroundColor: Color = .white
     internal var hashtagColor: UIColor = UIColor.systemBlue
     internal var expandAnimation: Animation = .default
@@ -52,30 +53,53 @@ public struct ExpandableText: View {
     internal var trimMultipleNewlinesWhenTruncated: Bool = false
     internal var metadata: [String: Any]?
     internal var mentionees: [AmityMentionees]?
+    internal var productTags: [AmityProductTagModel]?
     internal var onTapMentionee: ((String) -> Void)?
     internal var onTapHashtag: ((String) -> Void)?
+    internal var onTapProductTag: ((String) -> Void)?
     internal var defaultAction: (() -> Void)?
     internal var highlights: String?
+    internal var links: [AmityLink] = []
+    internal var fadeTruncatedText: Bool
     
     /**
      Initializes a new `ExpandableText` instance with the specified text string, trimmed of any leading or trailing whitespace and newline characters.
      - Parameter text: The initial text string to display in the `ExpandableText` view.
      - Returns: A new `ExpandableText` instance with the specified text string and trimming applied.
      */
-    public init(_ text: String, defaultAction: (() -> Void)? = nil, metadata: [String: Any]? = nil, mentionees: [AmityMentionees]? = nil, highlightedText: String? = nil, onTapMentionee: ((String) -> Void)? = nil, onTapHashtag: ((String) -> Void)? = nil) {
+    public init(_ text: String, defaultAction: (() -> Void)? = nil,
+                metadata: [String: Any]? = nil,
+                mentionees: [AmityMentionees]? = nil,
+                productTags: [AmityProductTagModel]? = [],
+                highlightedText: String? = nil,
+                links: [AmityLink] = [],
+                fadeTruncatedText: Bool = true,
+                onTapMentionee: ((String) -> Void)? = nil,
+                onTapHashtag: ((String) -> Void)? = nil,
+                onTapProductTag: ((String) -> Void)? = nil) {
         self.text = text.trimmingCharacters(in: .newlines)
         self.defaultAction = defaultAction
         self.metadata = metadata
         self.mentionees = mentionees
+        self.productTags = productTags
         self.onTapMentionee = onTapMentionee
         self.onTapHashtag = onTapHashtag
+        self.onTapProductTag = onTapProductTag
         self.highlights = highlightedText
+        self.links = links
+        self.fadeTruncatedText = fadeTruncatedText
+        //default color
+        self.highlightsBgColor = hashtagColor.withAlphaComponent(0.1)
     }
     
     public var body: some View {
         content
             .lineLimit(isExpanded ? nil : lineLimit)
-            .applyingTruncationMask(size: moreTextSize, enabled: shouldShowMoreButton)
+            .applyingTruncationMask(
+                size: moreTextSize,
+                enabled: shouldShowMoreButton,
+                fadeTruncatedText: fadeTruncatedText
+            )
             .readSize { size in
                 truncatedSize = size
                 isTruncated = truncatedSize != intrinsicSize
@@ -117,7 +141,13 @@ public struct ExpandableText: View {
                         .contentShape(Rectangle())
                         .highPriorityGesture(
                             TapGesture().onEnded {
-                                isExpanded.toggle()
+                                // Defer to defaultAction when provided so the outer
+                                // view's expand state stays in sync with a More tap.
+                                if let defaultAction {
+                                    defaultAction()
+                                } else {
+                                    isExpanded.toggle()
+                                }
                             }
                         )
                 }
@@ -126,9 +156,30 @@ public struct ExpandableText: View {
     
     @ViewBuilder
     private var content: some View {
+        
         if #available(iOS 15, *) {
-            let trimmedText = getAttributedText(text: textTrimmingDoubleNewlines, metadata: metadata ?? [:], mentionees: mentionees ?? [], font: .systemFont(ofSize: 14, weight: .bold), attributedColor: attributedColor, hashtagColor: hashtagColor, highlights: highlights, color: color)
-            let text = getAttributedText(text: text, metadata: metadata ?? [:], mentionees: mentionees ?? [], font: .systemFont(ofSize: 14, weight: .bold), attributedColor: attributedColor, hashtagColor: hashtagColor, highlights: highlights, color: color)
+            let trimmedText = getAttributedText(text: textTrimmingDoubleNewlines,
+                                                metadata: metadata ?? [:],
+                                                mentionees: mentionees ?? [],
+                                                productTags: productTags ?? [],
+                                                font: .systemFont(ofSize: 14, weight: .bold),
+                                                attributedColor: attributedColor,
+                                                hashtagColor: hashtagColor,
+                                                highlights: highlights,
+                                                highlightsBgColor: highlightsBgColor,
+                                                color: color,
+                                                links: links)
+            let text = getAttributedText(text: text,
+                                         metadata: metadata ?? [:],
+                                         mentionees: mentionees ?? [],
+                                         productTags: productTags ?? [],
+                                         font: .systemFont(ofSize: 14, weight: .bold),
+                                         attributedColor: attributedColor,
+                                         hashtagColor: hashtagColor,
+                                         highlights: highlights,
+                                         highlightsBgColor: highlightsBgColor,
+                                         color: color,
+                                         links: links)
             
             Text(trimMultipleNewlinesWhenTruncated
                  ? (shouldShowMoreButton ? trimmedText : text)
@@ -138,19 +189,24 @@ public struct ExpandableText: View {
             .frame(alignment: .leading)
             .environment(\.openURL, OpenURLAction { url in
                 // Tapping on mention user attribute
-                if url.deletingLastPathComponent().absoluteString == TextHighlighter.mentionURL {
-                    let userId = url.lastPathComponent
-                    onTapMentionee?(userId)
+                if AmityInternalLink.isInternal(url) {
+                    switch AmityInternalLink(url: url) {
+                    case .mention(let userId)?:
+                        if !userId.isEmpty {
+                            onTapMentionee?(userId)
+                        }
+                    case .hashtag(let hashtag)?:
+                        onTapHashtag?(hashtag)
+                    case .productTag(let productId)?:
+                        onTapProductTag?(productId)
+                    case nil:
+                        break
+                    }
                     return .discarded
                 }
-                
-                if url.deletingLastPathComponent().absoluteString == TextHighlighter.hashtagURL {
-                    let hashtag = url.lastPathComponent
-                    onTapHashtag?(hashtag)
-                    return .discarded
-                }
-                
-                return .systemAction
+
+                AmityInAppBrowser.present(url: url)
+                return .discarded
             })
         } else {
             Text(.init(
@@ -177,18 +233,28 @@ public struct ExpandableText: View {
 
 extension ExpandableText {
     @available(iOS 15, *)
-    private func getAttributedText(text: String, metadata: [String: Any], mentionees: [AmityMentionees], font: UIFont, attributedColor: UIColor, hashtagColor: UIColor, highlights: String?, color: Color) -> AttributedString {
+    private func getAttributedText(text: String,
+                                   metadata: [String: Any],
+                                   mentionees: [AmityMentionees],
+                                   productTags: [AmityProductTagModel],
+                                   font: UIFont,
+                                   attributedColor: UIColor,
+                                   hashtagColor: UIColor,
+                                   highlights: String?,
+                                   highlightsBgColor: UIColor,
+                                   color: Color,
+                                   links: [AmityLink] = []) -> AttributedString {
         
         let highlightAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: attributedColor, .font: AmityTextStyle.bodyBold(.clear).getFont()]
-        
-        //let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-        //let matches = detector.matches(in: text, options: [], range: NSRange(location: 0, length: text.utf16.count))
         
         let contentText = text
         var highlightedText = AttributedString(contentText)
         
         // If mention is present, highlight mentions first.
         let attributedString = TextHighlighter.highlightMentions(for: contentText, metadata: metadata, mentionees: mentionees, highlightAttributes: highlightAttributes)
+        
+        // If product tags is present, highlight product tags
+        TextHighlighter.highlightProductTags(attributedString, productTags: productTags, highlightAttributes: highlightAttributes)
         
         // If hashtags is present, highlight hashtags
         let hashtagAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: hashtagColor, .font: AmityTextStyle.bodyBold(.clear).getFont()]
@@ -197,9 +263,27 @@ extension ExpandableText {
         highlightedText = AttributedString(attributedString)
         
         // If links is present, highlight links
-        let links = TextHighlighter.detectLinks(in: contentText)
-        if !links.isEmpty {
-            highlightedText = TextHighlighter.highlightLinks(links: links, in: highlightedText, attributes: highlightAttributes)
+        var detectedLinks = TextHighlighter.detectLinks(in: contentText)
+        
+        // Build a mapping from displayed link text -> actual URL from post.links
+        var linkURLMap: [String: String] = [:]
+        let nsText = contentText as NSString
+        for link in links {
+            if let index = link.index, let length = link.length,
+               index >= 0, length > 0,
+               index + length <= nsText.length {
+                let linkText = nsText.substring(with: NSRange(location: index, length: length))
+                linkURLMap[linkText] = link.url
+                if !detectedLinks.contains(linkText) {
+                    detectedLinks.append(linkText)
+                }
+            } else if !detectedLinks.contains(link.url) {
+                detectedLinks.append(link.url)
+            }
+        }
+        
+        if !detectedLinks.isEmpty {
+            highlightedText = TextHighlighter.highlightLinks(links: detectedLinks, in: highlightedText, attributes: highlightAttributes, linkURLMap: linkURLMap)
         }
         
         // If the text need to highlight is a hashtag search keyword
@@ -211,11 +295,29 @@ extension ExpandableText {
                 return (hashtag.text, NSRange(location: hashtag.index, length: hashtag.length + 1))
             }
             
-            let searchHighlightAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: hashtagColor, .font: AmityTextStyle.custom(15, .bold, .clear).getUIFont(), .backgroundColor: hashtagColor.withAlphaComponent(0.1)]
-            highlightedText = TextHighlighter.highlightTexts(texts: textToHighlight, in: highlightedText, attributes: searchHighlightAttributes)
+            let searchHighlightAttributes: [NSAttributedString.Key: Any] = [
+                .foregroundColor: hashtagColor,
+                .font: AmityTextStyle.custom(14, .semibold, .clear).getUIFont(),
+                .backgroundColor: highlightsBgColor]
+            
+            highlightedText = TextHighlighter.highlightTexts(texts: textToHighlight,
+                                                             in: highlightedText,
+                                                             attributes: searchHighlightAttributes)
         } else if let searchKeyword = highlights, !searchKeyword.isEmpty {
-            let searchHighlightAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: hashtagColor, .font: AmityTextStyle.custom(15, .bold, .clear).getUIFont(), .backgroundColor: hashtagColor.withAlphaComponent(0.1)]
-            highlightedText = TextHighlighter.highlightKeyword(keyword: searchKeyword, in: highlightedText, attributes: searchHighlightAttributes)
+            let searchHighlightAttributes: [NSAttributedString.Key: Any] = [
+                    .foregroundColor: UIColor(color),
+                    .font: AmityTextStyle.custom(14, .semibold, .clear).getUIFont(),
+                    .backgroundColor: highlightsBgColor
+            ]
+            
+            let hashtagSearchHighlightAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: hashtagColor,
+                .font: AmityTextStyle.custom(14, .semibold, .clear).getUIFont(),
+                .backgroundColor: highlightsBgColor]
+            
+            let hashtagRanges: [NSRange] = AmityMetadataMapper.hashtags(fromMetadata: metadata).map {
+                NSRange(location: $0.index, length: $0.length + 1)
+            }
+            highlightedText = TextHighlighter.highlightKeyword(keyword: searchKeyword, in: highlightedText, contentText: contentText, attributes: searchHighlightAttributes, hashtagAttributes: hashtagSearchHighlightAttributes, hashtagRanges: hashtagRanges)
         }
         
         return highlightedText

@@ -38,20 +38,37 @@ public struct AmityCreateClipPostPage: AmityPageView {
         self._viewConfig = StateObject(wrappedValue: AmityViewConfigController(pageId: .createClipPostPage))
     }
     
+    private var isPermissionGranted: Bool {
+        permissionChecker.cameraPermissionState == .granted
+            && permissionChecker.microphonePermissionState == .granted
+    }
+    
     public var body: some View {
+        // A disabled feature must be indistinguishable from one that was
+        // never built: the page renders nothing, so a deep link or a stale
+        // navigation entry lands on emptiness, not a half-working screen.
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.post) else {
+            return AnyView(EmptyView())
+        }
+        return AnyView(gatedBody)
+    }
+
+    @ViewBuilder
+    private var gatedBody: some View {
         ZStack(alignment: .top) {
             
             Color.black
                 .opacity(1)
                 .edgesIgnoringSafeArea(.all)
 
-            CameraPreviewView(cameraManager: viewModel.cameraManager, outputMode: .videoWithMic)
-                .cornerRadius(12)
-                .visibleWhen(permissionChecker.cameraPermissionState == .granted && permissionChecker.microphonePermissionState == .granted)
+            if isPermissionGranted {
+                CameraPreviewView(cameraManager: viewModel.cameraManager, outputMode: .videoWithMic)
+                    .cornerRadius(12)
+            }
             
             VStack {
                 headerView
-                    .opacity(permissionChecker.cameraPermissionState == .notDetermined && permissionChecker.microphonePermissionState == .notDetermined ? 0.5 : 1)
+                    .opacity(isPermissionGranted ? 1 : 0.5)
                 
                 contentView
                 
@@ -75,6 +92,10 @@ public struct AmityCreateClipPostPage: AmityPageView {
                     await permissionChecker.requestAudioPermission()
                 }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            // User may have changed camera / microphone access in Settings app
+            permissionChecker.checkCameraAndMicrophonePermissionStatus()
         }
         .alert(isPresented: $viewModel.clipPostAlert.isPresented) {
             Alert(title: Text(viewModel.clipPostAlert.alertState.title), message: Text(viewModel.clipPostAlert.alertState.message), dismissButton: viewModel.clipPostAlert.alertState.dismissButton)
@@ -105,9 +126,9 @@ public struct AmityCreateClipPostPage: AmityPageView {
             videoCaptureButton
                 .padding(.bottom, 32)
             
-            let info = LiveStreamPermission(title: AmityLocalizedStringSet.Social.liveStreamPermissionCameraAndMicrophoneTitle.localizedString, message: "This lets you record videos\nfrom this device.")
+            let info = LiveStreamPermission(title: AmityLocalizedStringSet.Social.liveStreamPermissionCameraAndMicrophoneTitle.localizedString, message: AmityLocalizedStringSet.Social.clipPermissionCameraAndMicrophoneMessage.localizedString)
             LiveStreamPermissionView(info: info)
-                .visibleWhen(permissionChecker.shouldAskForCameraPermission() || permissionChecker.shouldAskForMicrophonePermission())
+                .visibleWhen(!isPermissionGranted)
         }
     }
     
@@ -126,7 +147,7 @@ public struct AmityCreateClipPostPage: AmityPageView {
             
             Circle()
                 .trim(from: 0, to: viewModel.videoCaptureProgress)
-                .stroke(Color(hex: "#FF305A"), style: StrokeStyle(lineWidth: 7, lineCap: .square))
+                .stroke(Color(AmityFixedColor.shared.live), style: StrokeStyle(lineWidth: 7, lineCap: .square))
                 .rotationEffect(.degrees(-90))
                 .frame(width: 66, height: 66)
                 .visibleWhen(viewModel.isCapturingVideo)
@@ -173,7 +194,7 @@ public struct AmityCreateClipPostPage: AmityPageView {
                         .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
-                .disabled(permissionChecker.cameraPermissionState != .granted || permissionChecker.microphonePermissionState != .granted)
+                .disabled(!isPermissionGranted)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
@@ -191,7 +212,7 @@ public struct AmityCreateClipPostPage: AmityPageView {
                     .applyTextStyle(.bodyBold(.white))
                     .padding(.vertical, 4)
                     .padding(.horizontal, 8)
-                    .background(Color(hex: "#FF305A"))
+                    .background(Color(AmityFixedColor.shared.live))
                     .cornerRadius(4, corners: .allCorners)
                     .visibleWhen(viewModel.isCapturingVideo)
                 
@@ -223,7 +244,7 @@ public struct AmityCreateClipPostPage: AmityPageView {
                         .foregroundColor(Color.white)
                         .padding(4)
                 }
-                .visibleWhen(permissionChecker.cameraPermissionState == .granted && permissionChecker.microphonePermissionState == .granted)
+                .visibleWhen(isPermissionGranted)
             }
         }
         .padding(.horizontal, 16)

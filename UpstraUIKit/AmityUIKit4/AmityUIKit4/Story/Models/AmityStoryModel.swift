@@ -49,7 +49,9 @@ public struct AmityStoryModel: Identifiable, Equatable, Hashable {
     var creatorName: String
     var creatorAvatarURLStr: String
     var imageURL: URL?
-    var imageDisplayMode: ContentMode = .fill
+    /// `nil` when the story carries no display mode — stories created from the console, REST or
+    /// another platform. Resolved from the image's orientation at render time.
+    var imageDisplayMode: ContentMode?
     var videoURL: URL?
     var viewCount: Int
     var storyItems: [AmityStoryItem]
@@ -61,8 +63,8 @@ public struct AmityStoryModel: Identifiable, Equatable, Hashable {
     var analytics: AmityStoryAnalytics
     let storyType: AmityStoryType
     
-    var isModerator: Bool = false
     var isCreator: Bool = false
+    var isCreatorBrand: Bool = false
     
     var isLiked: Bool {
         myReactions.contains(.like)
@@ -78,7 +80,7 @@ public struct AmityStoryModel: Identifiable, Equatable, Hashable {
         data = story.data
         items = story.items
         expiresAt = story.expiresAt
-        createdAt = story.createdAt
+        createdAt = story.createdAt ?? Date()
         metadata = story.metadata
         isDeleted = story.isDeleted
         syncState = story.syncState
@@ -86,7 +88,7 @@ public struct AmityStoryModel: Identifiable, Equatable, Hashable {
         videoResolution = story.availableResolution()
         
         creatorName = story.creator?.displayName ?? ""
-        creatorAvatarURLStr = story.creator?.getAvatarInfo()?.fileURL ?? ""
+        creatorAvatarURLStr = story.creator?.resolvedAvatarURL?.absoluteString ?? ""
         if let url = story.getImageInfo()?.fileURL {
             if syncState == .syncing || syncState == .error {
                 imageURL = URL(string: url)
@@ -115,11 +117,8 @@ public struct AmityStoryModel: Identifiable, Equatable, Hashable {
         analytics = story.analytics
         storyType = imageURL != nil ? .image : .video
         
-        if let communityMember = story.storyTarget?.community?.membership.getMember(withId: AmityUIKitManagerInternal.shared.currentUserId) {
-            isModerator = communityMember.hasModeratorRole
-        }
-        
         isCreator = creatorId == AmityUIKitManagerInternal.shared.currentUserId
+        isCreatorBrand = story.creator?.isBrand ?? false
     }
     
     

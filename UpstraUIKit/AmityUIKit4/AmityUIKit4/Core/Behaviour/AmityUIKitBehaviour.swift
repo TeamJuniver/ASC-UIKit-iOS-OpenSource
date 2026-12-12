@@ -7,6 +7,8 @@
 
 import Foundation
 import UIKit
+import SafariServices
+import AmitySDK
 
 open class AmityUIKitBehaviour {
     // MARK: - Story
@@ -47,6 +49,7 @@ open class AmityUIKitBehaviour {
     public var blockedUsersPageBehavior: AmityBlockedUsersPageBehavior?
     public var pendingPostContentComponentBehavior: AmityPendingPostContentComponentBehavior?    
     public var livestreamBehavior: AmityLivestreamBehavior?
+    public var discoveryWidgetComponentBehavior: AmityDiscoveryWidgetComponentBehavior? = AmityDiscoveryWidgetComponentBehavior()
     
     // We want swipe to back gesture behavior available by default.
     public var swipeToBackGestureBehavior: AmitySwipeToBackGestureBehavior? = AmitySwipeToBackGestureBehavior()
@@ -58,6 +61,16 @@ open class AmityUIKitBehaviour {
     public var draftClipPageBehavior: AmityDraftClipPageBehavior = AmityDraftClipPageBehavior()
     
     public var globalBehavior: AmityGlobalBehavior? = AmityGlobalBehavior()
+    
+    // MARK: - Chat
+    public var chatPageBehavior: AmityChatPageBehavior? = AmityChatPageBehavior()
+    public var messageBubbleBehavior: AmityMessageBubbleBehavior? = AmityMessageBubbleBehavior()
+    
+    public var eventTargetSelectionPageBehavior: AmityEventTargetSelectionPageBehavior?
+    public var eventDetailPageBehavior: AmityEventDetailPageBehavior?
+    public var exploreEventFeedComponentBehavior: AmityExploreEventFeedComponentBehavior?
+    public var myEventFeedComponentBehavior: AmityMyEventFeedComponentBehavior?
+    public var eventSetupPageBehavior: AmityEventSetupPageBehavior?
 }
 
 open class AmitySwipeToBackGestureBehavior {
@@ -81,23 +94,54 @@ open class AmityGlobalBehavior {
     open class Context {
         
         let host: AmitySwiftUIHostWrapper?
+        let product: AmityProduct?
+        /// Overrides the toast bottom padding for screens with a bottom bar, such as the livestream compose bar.
+        let toastBottomPadding: CGFloat?
         
-        public init(host: AmitySwiftUIHostWrapper?) {
+        public init(host: AmitySwiftUIHostWrapper? = nil, product: AmityProduct? = nil, toastBottomPadding: CGFloat? = nil) {
             self.host = host
+            self.product = product
+            self.toastBottomPadding = toastBottomPadding
         }
     }
     
     public init() { }
     
     open func handleGuestUserAction(context: Context?) {
-        Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.errorGuestUser.localizedString)
+        Toast.showToast(style: .info, message: AmityLocalizedStringSet.Social.errorGuestUser.localizedString, bottomPadding: context?.toastBottomPadding ?? Toast.defaultBottomPadding)
     }
     
     open func handleNonMemberAction(context: Context?) {
-        Toast.showToast(style: .warning, message: "Join community to interact.")
+        Toast.showToast(style: .info, message: AmityLocalizedStringSet.Social.joinCommunityToast.localizedString, bottomPadding: context?.toastBottomPadding ?? Toast.defaultBottomPadding)
     }
     
     open func handleNonFollowerAction(context: Context?) {
-        Toast.showToast(style: .warning, message: "Follow user to interact.")
+        Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.livestreamFollowToInteractToast.localizedString, bottomPadding: context?.toastBottomPadding ?? Toast.defaultBottomPadding)
+    }
+    
+    open func onPostProductTagClick(context: AmityGlobalBehavior.Context) {
+        guard let url = URL(string: context.product?.productUrl ?? "") else { return }
+        AmityInAppBrowser.present(url: url)
+    }
+
+    open func onLivestreamProductTagClick(context: AmityGlobalBehavior.Context) {
+        guard let url = URL(string: context.product?.productUrl ?? "") else { return }
+        AmityInAppBrowser.present(url: url)
+    }
+
+    open func handleVisitorUsageLimitReached() {
+        DispatchQueue.main.async {
+            guard let topVC = UIApplication.topViewController(),
+                  !(topVC is AmitySwiftUIHostingController<AmityVisitorUsageLimitPage>) else { return }
+
+            let host = AmitySwiftUIHostingController(rootView: AmityVisitorUsageLimitPage())
+            host.modalPresentationStyle = .fullScreen
+            host.isModalInPresentation = true
+            topVC.present(host, animated: false)
+        }
+    }
+
+    open func handleVisitorUsageLimitSignIn() {
+        Toast.showToast(style: .info, message: AmityLocalizedStringSet.Social.visitorUsageLimitToast.localizedString)
     }
 }

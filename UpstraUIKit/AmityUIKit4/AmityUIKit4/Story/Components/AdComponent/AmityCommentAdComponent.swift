@@ -11,7 +11,9 @@ import AmitySDK
 struct AmityCommentAdComponent: View {
     @Environment(\.openURL) var openURL
     
-    @StateObject private var viewConfig: AmityViewConfigController = AmityViewConfigController(pageId: nil, componentId: .postContentComponent)
+    @StateObject private var viewConfig: AmityViewConfigController = // Ads owned only the story ad. Scoping this to post_content meant
+    // switching Ads off left it on screen, and switching Post off took it away.
+    AmityViewConfigController(pageId: nil, componentId: .commentAd)
     
     let ad: AmityAd
     
@@ -22,7 +24,8 @@ struct AmityCommentAdComponent: View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 
-                AsyncImage(placeholder: AmityIcon.adAvatarPlaceholder.imageResource, url: URL(string: ad.advertiser?.avatar?.fileURL ?? ""))
+                AsyncImage(placeholderView: { adAvatarPlaceholderView(viewConfig: viewConfig, size: 32) },
+                           url: URL(string: ad.advertiser?.avatar?.fileURL ?? ""))
                     .frame(width: 32, height: 32)
                     .clipShape(.circle)
                     .padding(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 8))

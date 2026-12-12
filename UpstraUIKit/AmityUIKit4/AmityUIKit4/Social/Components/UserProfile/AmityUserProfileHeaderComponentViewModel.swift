@@ -29,6 +29,9 @@ class AmityUserProfileHeaderComponentViewModel: ObservableObject {
     }
     
     func load() {
+        // Follow info, and the pending-follower count, are userRelationship's
+        // own endpoints (/api/v5/users/{id}/followInfo, /api/v4/me/followers).
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.userRelationship) else { return }
         if isOwnUser {
             myFollowInfoObject = userManager.getMyFollowInfo()
             myFollowInfoObject?.$snapshot
@@ -48,14 +51,12 @@ class AmityUserProfileHeaderComponentViewModel: ObservableObject {
             .assign(to: &$followRequestCount)
     }
     
-    @discardableResult
-    func follow() async throws -> Bool {
-        try await userManager.followUser(withId: userId).0
+    func follow() async throws {
+        try await userManager.followUser(withId: userId)
     }
     
-    @discardableResult
-    func unfollow() async throws -> Bool {
-        try await userManager.unfollowUser(withId: userId).0
+    func unfollow() async throws {
+        try await userManager.unfollowUser(withId: userId)
     }
     
     func unblock() async throws {

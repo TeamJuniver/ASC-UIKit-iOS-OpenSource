@@ -9,7 +9,7 @@ let package = Package(
         // Products define the executables and libraries a package produces, and make them visible to other packages.
         .library(
             name: "SharedFrameworks",
-            targets: ["SharedFrameworks", "AmitySDK", "Realm", "RealmSwift", "AmityLiveVideoBroadcastKit", "AmityVideoPlayerKit", "MobileVLCKit"]),
+            targets: ["SharedFrameworks", "AmitySDK", "AmityLiveVideoBroadcastKit", "AmityVideoPlayerKit", "MobileVLCKit", "AmityLiveKit", "LiveKitWebRTC"]),
     ],
     dependencies: [
         // Dependencies declare other packages that this package depends on.
@@ -23,33 +23,33 @@ let package = Package(
             dependencies: []),
         .binaryTarget(
                     name: "AmitySDK",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmitySDK.xcframework.zip",
-                    checksum: "31b77b5542830ee0e56fc938f0139b73b412ff02db8b6ac02e9c2381d90f8edf"
-                ),
-        .binaryTarget(
-                    name: "Realm",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/Realm.xcframework.zip",
-                    checksum: "a61811fd0ef6bbd2f94cb8a0bc41e56eff52507b84fd760b7e3ee5e48e62d0d5"
-                ),
-         .binaryTarget(
-                    name: "RealmSwift",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/RealmSwift.xcframework.zip",
-                    checksum: "428f69c9f1f4e7ca4eabf043b4eb8159d3d7e49bed0161f197883235b7caa9e8"
+                    url: "https://sdk.social.plus/sdk-release/ios-uikit-frameworks/4.35.1/AmitySDK.xcframework.zip",
+                    checksum: "837c9b05da0e82504c6d88e3deb82e2c8752d448d31729f92fcfd1e7964f2c92"
                 ),
         .binaryTarget(
                     name: "AmityLiveVideoBroadcastKit",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmityLiveVideoBroadcastKit.xcframework.zip",
-                    checksum: "dcba919a12a71894a5358984f157a4057ebcef0356396c09f0a0b6b826282add"
+                    url: "https://sdk.social.plus/sdk-release/ios-uikit-frameworks/4.35.1/AmityLiveVideoBroadcastKit.xcframework.zip",
+                    checksum: "8bae99aeb2963c9422422e0799439dd5448e3a97990f7a7fb7dc96154f008419"
                 ),
         .binaryTarget(
                     name: "AmityVideoPlayerKit",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmityVideoPlayerKit.xcframework.zip",
-                    checksum: "0b60677170140c26bdee9af97f2ee574bde1b8d33c889088551c811b4a38d5da"
+                    url: "https://sdk.social.plus/sdk-release/ios-uikit-frameworks/4.35.1/AmityVideoPlayerKit.xcframework.zip",
+                    checksum: "a5a6b28db8cc57087ec854330c8a6ff211fb7bb82bc787400961b4bfe619fd7d"
                 ),
         .binaryTarget(
                     name: "MobileVLCKit",
                     url: "https://sdk.amity.co/sdk-release/ios-frameworks/6.8.0/MobileVLCKit.xcframework.zip",
                     checksum: "23224e65575cdc18314937efb1af0ce8791f1ed567440e52fb0b6e37621bb9f3"
+                ),
+        .binaryTarget(
+                    name: "AmityLiveKit",
+                    url: "https://sdk.amity.co/sdk-release/ios-frameworks/d7485f57/AmityLiveKit.xcframework.zip",
+                    checksum: "b5c6f8c569f434d8bbb966acdc62fdcf0bb456d84bf89f91995d95f5181c5b5e"
+                ),
+        .binaryTarget(
+                    name: "LiveKitWebRTC",
+                    url: "https://sdk.amity.co/sdk-release/ios-frameworks/d7485f57/LiveKitWebRTC.xcframework.zip",
+                    checksum: "b4787d18a681ef7a723aed3b0b246f54eba0f3b59d56a0a35b9905286af9e004"
                 ),
     ]
 )

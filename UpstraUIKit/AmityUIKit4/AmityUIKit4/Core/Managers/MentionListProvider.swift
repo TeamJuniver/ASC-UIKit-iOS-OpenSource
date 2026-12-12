@@ -7,6 +7,7 @@
 
 import Foundation
 import AmitySDK
+import Combine
 
 // Work In Progress: Decoupled class which provides list of users to mention from live collection.
 class MentionListProvider {
@@ -18,10 +19,10 @@ class MentionListProvider {
     private var canMentionAll = false // Mention all members in a channel
     
     // Repositories
-    private var userRepository: AmityUserRepository = AmityUserRepository(client: AmityUIKitManagerInternal.shared.client)
+    private var userRepository: AmityUserRepository = AmityUserRepository()
     private var channelMembersRepo: AmityChannelMembership?
     private var communityMembersRepo: AmityCommunityMembership?
-    private var communityRepository: AmityCommunityRepository = AmityCommunityRepository(client: AmityUIKitManagerInternal.shared.client)
+    private var communityRepository: AmityCommunityRepository = AmityCommunityRepository()
     
     // Collection
     private var channelMembersCollection: AmityCollection<AmityChannelMember>? // Channel Members
@@ -37,9 +38,21 @@ class MentionListProvider {
     
     // If sdk is searching for provided display name
     public var mentionList: [AmityMentionUserModel] = []
-    
+    private var currentSearchText: String = ""
+
+    // True from the moment a search is issued until its first page settles.
+    public private(set) var isLoading = false {
+        didSet {
+            guard isLoading != oldValue else { return }
+            didChangeLoadingState?(isLoading)
+        }
+    }
+    private var loadingGeneration = 0
+    private var loadingStatusCancellable: AnyCancellable?
+
     // Callback
     public var didGetMentionList: (([AmityMentionUserModel]) -> Void)?
+    public var didChangeLoadingState: ((Bool) -> Void)?
 
     public init(type: MentionManagerType) {
         self.mentionType = type
@@ -52,7 +65,7 @@ class MentionListProvider {
             }
         case .message(let subChannelId):
             if let channelId = subChannelId {
-                channelMembersRepo = AmityChannelMembership(client: client, andChannel: channelId)
+                channelMembersRepo = AmityChannelMembership(channelId: channelId)
             }
         }
         
@@ -60,10 +73,8 @@ class MentionListProvider {
     }
     
     func checkMentionPermission() {
-        if case let .message(subChannelId)  = mentionType {
-            ChatPermissionChecker.hasModeratorPermission(for: subChannelId ?? "") { hasPermission in
-                self.canMentionAll = hasPermission
-            }
+        if case .message = mentionType {
+            canMentionAll = mentionConfiguration?.isMentionAllEnabled ?? false
         }
     }
     
@@ -77,7 +88,11 @@ class MentionListProvider {
             }
             
             // Search for users
-            searchUsers(with: text)
+            // Don't search if the text count is 1 or 2, as sdk doesn't return any result for that query.
+            // Maintain the existing searched user list in that case.
+            if !(1...2 ~= text.count) {
+                searchUsers(with: text)
+            }
         case .message:
             searchChannelMembers(with: text)
         }
@@ -107,17 +122,45 @@ class MentionListProvider {
     
     func reset() {
         mentionList = []
-        
+        currentSearchText = ""
+
         mentionListToken?.invalidate()
         mentionListToken = nil
-        
+
         channelMembersCollection = nil
         usersCollection = nil
         communityMembersCollection = nil
+
+        loadingGeneration += 1
+        loadingStatusCancellable = nil
+        isLoading = false
+    }
+
+    private func trackLoading<T>(of collection: AmityCollection<T>?) {
+        loadingGeneration += 1
+        let generation = loadingGeneration
+        isLoading = collection != nil
+
+        // A new collection reports `.notLoading` until its request starts, so wait for `.loading` first.
+        // Settling on the status covers searches that end without an `observe` callback (errors, and
+        // empty results for an empty keyword), which would otherwise leave the skeleton up.
+        loadingStatusCancellable = collection?.$loadingStatus
+            .drop(while: { $0 != .loading })
+            .first(where: { $0 != .loading })
+            .sink { [weak self] _ in
+                // The page's results reach `observe` one main-queue hop after the status settles;
+                // hop past them so the list never renders empty in between.
+                DispatchQueue.main.async {
+                    DispatchQueue.main.async {
+                        guard let self, self.loadingGeneration == generation else { return }
+                        self.isLoading = false
+                    }
+                }
+            }
     }
     
     private func setupCommunity(withId communityId: String) {
-        communityMembersRepo = AmityCommunityMembership(client: AmityUIKitManagerInternal.shared.client, andCommunityId: communityId)
+        communityMembersRepo = AmityCommunityMembership(communityId: communityId)
         communityToken = communityRepository.getCommunity(withId: communityId).observe { [weak self] liveObject, error in
             if liveObject.dataStatus == .fresh {
                 self?.communityToken?.invalidate()
@@ -129,28 +172,32 @@ class MentionListProvider {
     }
     
     private func searchChannelMembers(with displayName: String) {
+        self.currentSearchText = displayName
+
         let builder = AmityChannelMembershipFilterBuilder()
         builder.add(filter: .member)
         builder.add(filter: .mute)
-        
+
         // Invalidate existing token
         mentionListToken = nil
         mentionListToken?.invalidate()
         
-        channelMembersCollection = channelMembersRepo?.searchMembers(displayName: displayName, filterBuilder: builder, roles: [], includeDeleted: false)
-        mentionListToken = channelMembersCollection?.observe({ [weak self] liveCollection, _, error in
+        channelMembersCollection = channelMembersRepo?.searchMembers(displayName: displayName, searchBy: [.displayName], filterBuilder: builder, roles: [], includeDeleted: false)
+        mentionListToken = channelMembersCollection?.observe({ [weak self] liveCollection, error in
             self?.handleSearchResponse(with: liveCollection)
         })
+        trackLoading(of: channelMembersCollection)
     }
     
     private func searchUsers(with displayName: String) {
         mentionListToken = nil
         mentionListToken?.invalidate()
         
-        usersCollection = userRepository.searchUsers(displayName, sortBy: .displayName, matchType: .partial)
-        mentionListToken = usersCollection?.observe { [weak self] liveCollection, _, error in
+        usersCollection = userRepository.searchUsers(displayName, searchBy: [.displayName], sortBy: .displayName, matchType: .partial)
+        mentionListToken = usersCollection?.observe { [weak self] liveCollection, error in
             self?.handleSearchResponse(with: liveCollection)
         }
+        trackLoading(of: usersCollection)
     }
     
     private func searchCommunityMembers(with displayName: String, communityId: String) {
@@ -158,9 +205,10 @@ class MentionListProvider {
         mentionListToken?.invalidate()
         
         communityMembersCollection = communityMembersRepo?.searchMembers(keyword: displayName, filter: [.member], roles: [], sortBy: .lastCreated, includeDeleted: false)
-        mentionListToken = communityMembersCollection?.observe { [weak self] liveCollection, _, error in
+        mentionListToken = communityMembersCollection?.observe { [weak self] liveCollection, error in
             self?.handleSearchResponse(with: liveCollection)
         }
+        trackLoading(of: communityMembersCollection)
     }
     
     private func handleSearchResponse<T>(with collection: AmityCollection<T>) {
@@ -168,15 +216,15 @@ class MentionListProvider {
         case .fresh:
             var updatedList = [AmityMentionUserModel]()
             
-            for i in 0..<collection.count() {
-                guard let object = collection.object(at: i) else { continue }
+            for i in 0..<collection.snapshots.count {
+                let object = collection.snapshots[i]
                 
                 if T.self == AmityCommunityMember.self {
                     guard let member = object as? AmityCommunityMember, let user = member.user else { continue }
                     updatedList.append(AmityMentionUserModel(user: user))
                     
                 } else if T.self == AmityChannelMember.self {
-                    guard let memberObject = object as? AmityChannelMember, let user = memberObject.user else { continue }
+                    guard let memberObject = object as? AmityChannelMember, let user = memberObject.user, user.isGlobalBanned == false else { continue }
                     updatedList.append(AmityMentionUserModel(user: user))
                     
                 } else {
@@ -187,7 +235,7 @@ class MentionListProvider {
             
             // Incase of message, if @all mention is allowed, append it to the top
             if case .message = mentionType {
-                if self.canMentionAll {
+                if self.canMentionAll && self.currentSearchText.isEmpty {
                     updatedList.insert(AmityMentionUserModel.channelMention, at: 0)
                 }
             }

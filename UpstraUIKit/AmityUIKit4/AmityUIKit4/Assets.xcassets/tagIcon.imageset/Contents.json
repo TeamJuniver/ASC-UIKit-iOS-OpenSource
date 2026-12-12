@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "ic_product_tag.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

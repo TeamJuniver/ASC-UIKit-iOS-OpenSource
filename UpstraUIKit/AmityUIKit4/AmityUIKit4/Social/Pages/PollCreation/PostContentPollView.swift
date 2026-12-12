@@ -31,13 +31,7 @@ struct PostContentPollView: View {
     @State private var isPollOptionExpanded = false
     let minimumVisibleAnswersCount: Int = 4
     let maximumVisibleAnswersCount: Int = 10
-    
-    // Image Poll
-    private let columns = [
-        GridItem(.flexible()),
-        GridItem(.flexible())
-    ]
-    
+
     init(style: AmityPostContentComponentStyle,
          post: AmityPostModel,
          showPollResults: Bool = false,
@@ -60,7 +54,7 @@ struct PostContentPollView: View {
                     .isHidden(showResultsForOwner || poll.isVoted, remove: true)
                 
                 // Show only 4 options in feed and show all options in post detail page.
-                if poll.isVoted || poll.isClosed || showResultsForOwner {
+                if poll.isVoted || poll.isClosed || showResultsForOwner || viewModel.isPollClosedOnServer {
                     // Results
                     let sortedAnswers = poll.answers.sorted { $0.voteCount > $1.voteCount }
                     let prefixLimit = isPollOptionExpanded ? maximumVisibleAnswersCount : minimumVisibleAnswersCount
@@ -68,11 +62,9 @@ struct PostContentPollView: View {
                     let highestVote = sortedAnswers.first?.voteCount ?? 0
                     
                     if poll.isImagePoll {
-                        LazyVGrid(columns: columns, spacing: 8) {
-                            ForEach(options, id: \.id) { answer in
-                                PollVoteImageOptionView(mode: .result, answer: answer, totalVote: poll.voteCount, highestVote: highestVote, isSelected: selectedAnswers.contains(answer.id), allowMultiSelection: poll.canVoteMultipleOptions, isSelectionDisabled: isInPendingFeed, onSelection: nil) {
-                                    openImageInMediaViewer(answer: answer)
-                                }
+                        PollImageOptionGrid(answers: options) { answer in
+                            PollVoteImageOptionView(mode: .result, answer: answer, totalVote: poll.voteCount, highestVote: highestVote, isSelected: selectedAnswers.contains(answer.id), allowMultiSelection: poll.canVoteMultipleOptions, isSelectionDisabled: isInPendingFeed, onSelection: nil) {
+                                openImageInMediaViewer(answer: answer)
                             }
                         }
 //                        .transition(.opacity.combined(with: .scale))
@@ -88,29 +80,22 @@ struct PostContentPollView: View {
                     let options = style == .feed && !isInPendingFeed ? Array(poll.answers.prefix(prefixLimit)) : poll.answers
                     
                     if poll.isImagePoll {
-                        LazyVGrid(columns: columns, spacing: 8) {
-                            ForEach(options, id: \.id) { answer in
-                                let isCommunityJoined = post.targetCommunity?.isJoined ?? true
-                                let isPollSelectionDisabled = isInPendingFeed || !isCommunityJoined
-                                PollVoteImageOptionView(mode: .vote, answer: answer, totalVote: 0, highestVote: 0, isSelected: selectedAnswers.contains(answer.id), allowMultiSelection: poll.canVoteMultipleOptions, isSelectionDisabled: isPollSelectionDisabled) {
-                                    
-                                    guard !poll.isVoted || !poll.isClosed else { return }
-                                    
-                                    selectAnswer(answer: answer)
-                                } onExpand: {
-                                    openImageInMediaViewer(answer: answer)
-                                }
+                        PollImageOptionGrid(answers: options) { answer in
+                            PollVoteImageOptionView(mode: .vote, answer: answer, totalVote: 0, highestVote: 0, isSelected: selectedAnswers.contains(answer.id), allowMultiSelection: poll.canVoteMultipleOptions, isSelectionDisabled: isInPendingFeed) {
+
+                                guard !poll.isVoted || !poll.isClosed else { return }
+
+                                selectAnswer(answer: answer)
+                            } onExpand: {
+                                openImageInMediaViewer(answer: answer)
                             }
                         }
 //                        .transition(.opacity.combined(with: .scale))
                     } else {
                         ForEach(options) { answer in
-                            
-                            let isCommunityJoined = post.targetCommunity?.isJoined ?? true
-                            let isPollSelectionDisabled = isInPendingFeed || !isCommunityJoined
                             PollVoteTextOptionView(title: answer.text, isSelected: selectedAnswers.contains(answer.id), allowMultiSelection: poll.canVoteMultipleOptions, onSelection: {
                                 guard !poll.isVoted || !poll.isClosed else { return }
-                                
+
                                 selectAnswer(answer: answer)
                             })
                         }
@@ -128,8 +113,8 @@ struct PostContentPollView: View {
                         Spacer()
                         
                         // showResultsForOwner
-                        Text(poll.isVoted || poll.isClosed || (showResultsForOwner && !isPollOptionExpanded) ? AmityLocalizedStringSet.Social.pollSeeFullResultsLabel.localizedString : AmityLocalizedStringSet.Social.pollSeeMoreOptionsLabel.localized(arguments: poll.answers.count - minimumVisibleAnswersCount))
-                            .applyTextStyle(.bodyBold(Color(viewConfig.theme.secondaryColor)))
+                        Text(poll.isVoted || poll.isClosed || viewModel.isPollClosedOnServer || (showResultsForOwner && !isPollOptionExpanded) ? AmityLocalizedStringSet.Social.pollSeeFullResultsLabel.localizedString : AmityLocalizedStringSet.Social.pollSeeMoreOptionsLabel.localized(arguments: poll.answers.count - minimumVisibleAnswersCount))
+                            .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
                         
                         Spacer()
                     }
@@ -142,11 +127,8 @@ struct PostContentPollView: View {
                 .isHidden(style == .detail || poll.answers.count <= minimumVisibleAnswersCount || isInPendingFeed || isPollOptionExpanded, remove: true)
                 
                 // Vote Poll
-                Button(action: {
+                Button {
                     AmityUserAction.perform {
-                        guard !selectedAnswers.isEmpty else { return }
-                        
-                        // If user is member
                         let isCommunityJoined = post.targetCommunity?.isJoined ?? true
                         if !isCommunityJoined {
                             AmityUIKit4Manager.behaviour.globalBehavior?.handleNonMemberAction(context: nil)
@@ -155,29 +137,19 @@ struct PostContentPollView: View {
 
                         viewModel.vote(poll: poll, answers: Array(selectedAnswers), post: post)
                     }
-                }, label: {
-                    HStack {
-                        Spacer()
-                        
-                        Text(AmityLocalizedStringSet.Social.pollVoteButton.localizedString)
-                            .applyTextStyle(.bodyBold(.white))
-                        
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(selectedAnswers.isEmpty ? Color(viewConfig.theme.primaryColor.blend(.shade2)) : Color(viewConfig.theme.primaryColor))
-                    .contentShape(Rectangle())
-                    .cornerRadius(8, corners: .allCorners)
-                })
-                .buttonStyle(.plain)
-                .isHidden(poll.isClosed || poll.isVoted || showResultsForOwner, remove: true)
+                } label: {
+                    Text(AmityLocalizedStringSet.Social.pollVoteButton.localizedString)
+                }
+                .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig, size: .expanded))
+                .disabled(selectedAnswers.isEmpty)
+                .isHidden(poll.isClosed || viewModel.isPollClosedOnServer || poll.isVoted || showResultsForOwner, remove: true)
                 
                 HStack {
                     Group {
                         // Number of votes
                         let formattedVoteCount = viewModel.voteCountFormatter.string(from: NSNumber(value: poll.voteCount)) ?? ""
-                        Text(AmityLocalizedStringSet.Social.pollVoteCounts.localized(arguments: formattedVoteCount))
+                        let voteCountKey = poll.voteCount == 1 ? AmityLocalizedStringSet.Social.pollVoter : AmityLocalizedStringSet.Social.pollVoters
+                        Text(voteCountKey.localized(arguments: formattedVoteCount))
                             .applyTextStyle(.captionBold(Color(viewConfig.theme.baseColorShade2)))
                         
                         Text("•")
@@ -185,7 +157,8 @@ struct PostContentPollView: View {
                         
                         // Days Remaining or Ended
                         let pollStatus = PollStatus(poll: poll, isInPendingFeed: isInPendingFeed)
-                        Text(pollStatus.statusInfo)
+                        let statusInfo = viewModel.isPollClosedOnServer ? AmityLocalizedStringSet.Social.eventDetailHeaderStatusEnded.localizedString : pollStatus.statusInfo
+                        Text(statusInfo)
                             .applyTextStyle(.captionBold(Color(viewConfig.theme.baseColorShade2)))
                     }
                     
@@ -217,7 +190,7 @@ struct PostContentPollView: View {
                     .disabled(!isResultsButtonVisible)
                     .isHidden(!isResultsButtonVisible, remove: false)
                     
-                    let isUnvoteButtonVisible = poll.isVoted && !poll.isClosed && !isInPendingFeed
+                    let isUnvoteButtonVisible = poll.isVoted && !poll.isClosed && !viewModel.isPollClosedOnServer && !isInPendingFeed
                     Button {
                         selectedAnswers.removeAll()
                         viewModel.unVote(poll: poll, post: post)
@@ -241,7 +214,8 @@ struct PostContentPollView: View {
                     },
                     showEditAction: post.isOwner,
                     post: post,
-                    showViewParentPost: false
+                    showViewParentPost: false,
+                    pageId: viewConfig.pageId
                 )
             }
             
@@ -275,6 +249,34 @@ struct PostContentPollView: View {
     }
 }
 
+/// Two-column grid built from plain stacks. A `LazyVGrid` here sits inside the post detail
+/// comment list's `LazyVStack`, and with a short viewport (iPhone SE + keyboard) the two lazy
+/// containers kept re-showing and hiding a row at the edge, hanging the main thread (PDT-6364).
+/// Rows are keyed by position, so an option re-sorted into another row is rebuilt.
+private struct PollImageOptionGrid<Cell: View>: View {
+    let answers: [AmityPostModel.PollModel.Answer]
+    let cell: (AmityPostModel.PollModel.Answer) -> Cell
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(stride(from: 0, to: answers.count, by: 2)), id: \.self) { rowStart in
+                HStack(spacing: 8) {
+                    ForEach(answers[rowStart..<min(rowStart + 2, answers.count)], id: \.id) { answer in
+                        cell(answer)
+                            .frame(maxWidth: .infinity)
+                    }
+
+                    // A Spacer would yield to the cell's infinite max width and leave it full-width.
+                    if rowStart + 1 == answers.count {
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 class PostContentPollViewModel: ObservableObject {
     
     var expandedImage: AmityImageData?
@@ -295,6 +297,11 @@ class PostContentPollViewModel: ObservableObject {
     
     let pollManager = PollManager()
     
+    // When user tries to vote or unvote and the poll has already ended,
+    // we receive 400000 error code. This property tracks poll status
+    // upon receiving the error.
+    @Published var isPollClosedOnServer = false
+    
     @MainActor
     func vote(poll: AmityPostModel.PollModel, answers: [String], post: AmityPostModel) {
         Task {
@@ -308,11 +315,12 @@ class PostContentPollViewModel: ObservableObject {
                 }
             } catch let error {
                 if error.isErrorCode(400000) {
-                    Toast.showToast(style: .warning, message: "Poll ended.")
+                    self.isPollClosedOnServer = true
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.pollEndedToast.localizedString)
                 } else if error.isErrorCode(400400) {
-                    Toast.showToast(style: .warning, message: "This post is no longer available.")
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.pollPostUnavailableToast.localizedString)
                 } else {
-                    Toast.showToast(style: .warning, message: "Oops, something went wrong.")
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.oopsSomethingWentWrong.localizedString)
                 }
                 
                 Log.add(event: .error, "Error while voting poll \(error)")
@@ -325,7 +333,7 @@ class PostContentPollViewModel: ObservableObject {
         Task.runOnMainActor { [weak self] in
             do {
                 let _ = try await self?.pollManager.unvotePoll(pollId: poll.id)
-                Toast.showToast(style: .success, message: "Vote removed.")
+                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.pollVoteRemovedToast.localizedString)
                 
                 /// Send didPollUpdated event to update global feed data source
                 /// This event is observed in PostFeedViewModel and AmityPostDetailPageViewModel
@@ -334,11 +342,12 @@ class PostContentPollViewModel: ObservableObject {
                 }
             } catch let error {
                 if error.isErrorCode(400000) {
-                    Toast.showToast(style: .warning, message: "Poll ended.")
+                    self?.isPollClosedOnServer = true
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.pollEndedToast.localizedString)
                 } else if error.isErrorCode(400400) {
-                    Toast.showToast(style: .warning, message: "This post is no longer available.")
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.pollPostUnavailableToast.localizedString)
                 } else {
-                    Toast.showToast(style: .warning, message: "Oops, something went wrong.")
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.oopsSomethingWentWrong.localizedString)
                 }
                 
                 Log.add(event: .error, "Error while voting poll \(error)")

@@ -17,17 +17,18 @@ extension AmityPostModel {
         case terminated
         case recorded
         case idle
+        case error
         case none
         
         var badgeTitle: String {
             switch self {
             case .live:
-                return AmityLocalizedStringSet.Social.livestreamPlayerLive.localizedString
+                return AmityLocalizedStringSet.General.live.localizedString
             case .recorded:
                 return AmityLocalizedStringSet.Social.livestreamPlayerRecorded.localizedString
             case .idle:
                 return AmityLocalizedStringSet.Social.livestreamPlayerUpcomingLive.localizedString
-            case .none, .ended, .terminated:
+            case .none, .ended, .terminated, .error:
                 return ""
             }
         }
@@ -55,6 +56,8 @@ extension AmityPostModel {
         case poll
         case liveStream
         case clip
+        case room
+        case event
         case unknown
     }
 }

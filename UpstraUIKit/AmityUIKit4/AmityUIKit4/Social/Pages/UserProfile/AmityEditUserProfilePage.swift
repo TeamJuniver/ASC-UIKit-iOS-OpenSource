@@ -18,8 +18,8 @@ public struct AmityEditUserProfilePage: AmityPageView {
     private let userId: String
     @StateObject private var viewConfig: AmityViewConfigController
     @State private var displayNameTextFieldModel = InfoTextFieldModel(
-        title: "Display name",
-        placeholder: "Display name",
+        title: AmityLocalizedStringSet.Social.displayName.localizedString,
+        placeholder: AmityLocalizedStringSet.Social.displayName.localizedString,
         isMandatory: false,
         isExpandable: true,
         maxCharCount: 100
@@ -27,8 +27,8 @@ public struct AmityEditUserProfilePage: AmityPageView {
     @State private var displayNameText: String = ""
 
     @State private var aboutTextFieldModel = InfoTextFieldModel(
-        title: "About",
-        placeholder: "About",
+        title: AmityLocalizedStringSet.Social.userProfileAboutTitle.localizedString,
+        placeholder: AmityLocalizedStringSet.Social.userProfileAboutPlaceholder.localizedString,
         isMandatory: false,
         showOptionalTitle: true,
         isExpandable: true,
@@ -55,7 +55,6 @@ public struct AmityEditUserProfilePage: AmityPageView {
                     VStack(spacing: 24) {
                         userProifleAvatarView
                         
-                        let canEditDisplayName = AmityUIKitManagerInternal.shared.client.getCoreUserSettings()?.isAllowUpdateDisplayName ?? false
                         InfoTextField(data: $displayNameTextFieldModel, text: $displayNameText, isValid: $isTextVaild, titleTextAccessibilityId: AccessibilityID.Social.EditUserProfile.userDisplayNameTitle)
                             .alertColor(viewConfig.theme.alertColor)
                             .dividerColor(viewConfig.theme.baseColorShade4)
@@ -83,17 +82,17 @@ public struct AmityEditUserProfilePage: AmityPageView {
             .padding(.top, 10)
         }
         .onReceive(viewModel.$user) { user in
-            let userDisplayNameTitle = viewConfig.getConfig(elementId: .userDisplayNameTitle, key: "text", of: String.self) ?? "Display Name"
+            let userDisplayNameTitle = viewConfig.getConfig(elementId: .userDisplayNameTitle, key: "text", of: String.self) ?? AmityLocalizedStringSet.Social.displayName.localizedString
             displayNameTextFieldModel = InfoTextFieldModel(
                 title: userDisplayNameTitle,
-                placeholder: "Display Name",
+                placeholder: AmityLocalizedStringSet.Social.displayName.localizedString,
                 isMandatory: false,
                 isExpandable: true,
                 maxCharCount: 100
             )
             displayNameText = user?.displayName ?? ""
             
-            let aboutTitle = viewConfig.getConfig(elementId: .userAboutTitle, key: "text", of: String.self) ?? "About"
+            let aboutTitle = viewConfig.getConfig(elementId: .userAboutTitle, key: "text", of: String.self) ?? AmityLocalizedStringSet.Social.editUserAboutTitle.localizedString
             aboutTextFieldModel = InfoTextFieldModel(
                 title: aboutTitle,
                 placeholder: aboutTitle,
@@ -110,8 +109,10 @@ public struct AmityEditUserProfilePage: AmityPageView {
             ImageVideoCameraPicker(viewModel: imagePickerViewModel, mediaType: $showImagePicker.mediaType, sourceType: $showImagePicker.sourceType)
                 .ignoresSafeArea()
         }
-        .onChange(of: imagePickerViewModel) { _ in
-            validateDataChanged()
+        .onReceive(imagePickerViewModel.$selectedImage.dropFirst()) { _ in
+            DispatchQueue.main.async {
+                validateDataChanged()
+            }
         }
         .onChange(of: aboutText) { _ in
             validateDataChanged()
@@ -126,7 +127,7 @@ public struct AmityEditUserProfilePage: AmityPageView {
     
     @ViewBuilder
     private var navigationBarView: some View {
-        let title = viewConfig.getConfig(elementId: .title, key: "text", of: String.self) ?? "Edit Profile"
+        let title = viewConfig.getConfig(elementId: .title, key: "text", of: String.self) ?? AmityLocalizedStringSet.Social.editProfile.localizedString
         AmityNavigationBar(title: title, leading: {
             let backButton = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .backButtonElement, key: "image", of: String.self) ?? "")
             Image(backButton)
@@ -136,9 +137,14 @@ public struct AmityEditUserProfilePage: AmityPageView {
                 .foregroundColor(Color(viewConfig.theme.baseColor))
                 .frame(width: 24, height: 20)
                 .onTapGesture {
+                    guard isExistingDataChanged else {
+                        host.controller?.navigationController?.popViewController()
+                        return
+                    }
+
                     let alert = UIAlertController(title: AmityLocalizedStringSet.Social.userProfileEditAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.userProfileEditAlertMessage.localizedString, preferredStyle: .alert)
                     let cancelAction = UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .cancel)
-                    let discardAction = UIAlertAction(title: AmityLocalizedStringSet.General.discard.localizedString, style: .destructive) { _ in
+                    let discardAction = UIAlertAction(title: AmityLocalizedStringSet.Social.discard.localizedString, style: .destructive) { _ in
                         host.controller?.navigationController?.popViewController()
                     }
                     
@@ -187,25 +193,30 @@ public struct AmityEditUserProfilePage: AmityPageView {
                 .frame(height: 1)
             
             Rectangle()
-                .fill(isExistingDataChanged ? .blue : Color(viewConfig.theme.baseColorShade4))
+                .fill(Color(isExistingDataChanged ? viewConfig.theme.primaryColor : viewConfig.theme.primaryColorShade3))
                 .frame(height: 40)
-                .cornerRadius(4)
+                .cornerRadius(8)
                 .overlay (
                     ZStack {
-                        let updateButtonText = viewConfig.getConfig(elementId: .updateUserProfileButton, key: "text", of: String.self) ?? "Save"
+                        let updateButtonText = viewConfig.getConfig(elementId: .updateUserProfileButton, key: "text", of: String.self) ?? AmityLocalizedStringSet.Social.editUserSaveButton.localizedString
                         Text(updateButtonText)
-                            .applyTextStyle(.bodyBold(isExistingDataChanged ? .white : .gray))
+                            .applyTextStyle(.bodyBold(Color(AmityFixedColor.shared.white)))
                     }
                 )
                 .onTapGesture {
                     guard isExistingDataChanged else { return }
                     Task { @MainActor in
                         do {
-                            try await viewModel.updateUser(UserModel(displayName: displayNameText, about: aboutText, avatar: imagePickerViewModel.selectedImage))
-                            Toast.showToast(style: .success, message: "Successfully updated your profile!")
+                            try await viewModel.updateUser(UserModel(displayName: canEditDisplayName ? displayNameText : nil, about: aboutText, avatar: imagePickerViewModel.selectedImage))
+                            Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.userProfileEditSuccess.localizedString)
                             host.controller?.navigationController?.popViewController()
                         } catch {
-                            Toast.showToast(style: .warning, message: "Failed to save your profile. Please try again.")
+                            if let error = AmityError(error: error), error == .bannedWord {
+                                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.userProfileEditBannedWord.localizedString)
+                                return
+                            }
+                            
+                            Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.userProfileEditFailed.localizedString)
                         }
                     }
                 }
@@ -213,13 +224,16 @@ public struct AmityEditUserProfilePage: AmityPageView {
         }
     }
     
+    private var canEditDisplayName: Bool {
+        AmityUIKitManagerInternal.shared.client.getCoreUserSettings()?.isAllowUpdateDisplayName ?? false
+    }
+
     private func validateDataChanged(){
-        
+
         let isImageChanged = imagePickerViewModel.selectedImage != nil
         let isAboutChanged = aboutText != viewModel.user?.about ?? ""
         var isDisplayNameChanged = false
-        
-        let canEditDisplayName = AmityUIKitManagerInternal.shared.client.getCoreUserSettings()?.isAllowUpdateDisplayName ?? false
+
         if canEditDisplayName {
             isDisplayNameChanged = !displayNameText.isEmpty && displayNameText != viewModel.user?.displayName ?? ""
         }

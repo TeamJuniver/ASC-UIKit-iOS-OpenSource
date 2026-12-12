@@ -20,18 +20,18 @@ public struct AmityEmptyStateView: View {
     public var body: some View {
         VStack(spacing: 0) {
             if let icon = configuration.image {
-                Image(ImageResource(name: icon, bundle: AmityUIKit4Manager.bundle))
+                Image(AmityIcon.loadImageResource(name: icon))
                     .renderingMode(configuration.renderingMode)
                     .resizable()
                     .scaledToFit()
                     .frame(size: configuration.iconSize)
-                    .foregroundColor(Color(viewConfig.theme.baseColorShade2))
+                    .foregroundColor(Color(configuration.iconTintColor ?? viewConfig.theme.baseColorShade2))
+                    .padding(.bottom, configuration.imageBottomPadding)
             }
             
             if let title = configuration.title {
                 Text(title)
                     .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade3)))
-                    .padding(.top, 24)
             }
             
             if let subtitle = configuration.subtitle {
@@ -48,23 +48,28 @@ public struct AmityEmptyStateView: View {
             
             configuration.tapAction?()
         }
+        .updateTheme(with: viewConfig)
     }
     
     public struct Configuration {
         public let image: String?
+        public let imageBottomPadding: Double
         public let title: String?
         public let subtitle: String?
         public let tapAction: DefaultTapAction?
         public let iconSize: CGSize
         public let renderingMode: Image.TemplateRenderingMode
-        
-        public init(image: String?, title: String?, subtitle: String?, iconSize: CGSize = CGSize(width: 28, height: 24), renderingMode: Image.TemplateRenderingMode = .template, tapAction: DefaultTapAction?) {
+        public let iconTintColor: UIColor?
+
+        public init(image: String?, title: String?, subtitle: String?, iconSize: CGSize = CGSize(width: 28, height: 24), renderingMode: Image.TemplateRenderingMode = .template, iconTintColor: UIColor? = nil, imageBottomPadding: Double = 24, tapAction: DefaultTapAction?) {
             self.image = image
             self.title = title
             self.subtitle = subtitle
             self.tapAction = tapAction
             self.iconSize = iconSize
+            self.imageBottomPadding = imageBottomPadding
             self.renderingMode = renderingMode
+            self.iconTintColor = iconTintColor
         }
         
         internal static let previewWithoutTitle = Configuration(image: AmityIcon.Chat.emptyStateMessage.rawValue, title: nil, subtitle: "Couldn't load chat", tapAction: nil)

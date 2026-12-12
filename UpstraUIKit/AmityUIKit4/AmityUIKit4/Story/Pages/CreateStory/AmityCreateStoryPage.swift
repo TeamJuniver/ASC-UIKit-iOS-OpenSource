@@ -21,7 +21,10 @@ public struct AmityCreateStoryPage: AmityPageView {
     
     @State private var allowedCaptureVideoLength = 60.0
     private let cameraManager = CameraManager()
-    private let segmentedPickerTitles: [String] = ["Photo", "Video"]
+    private let segmentedPickerTitles: [String] = [
+        AmityLocalizedStringSet.Story.cameraPhotoButton.localizedString,
+        AmityLocalizedStringSet.Story.cameraVideoButton.localizedString
+    ]
     
     @State private var selectedPickerIndex: Int = 0
     @State private var cameraMode: CameraOutputMode = .stillImage
@@ -46,6 +49,15 @@ public struct AmityCreateStoryPage: AmityPageView {
     }
     
     public var body: some View {
+    
+        AmityModuleGateView(pageId: .cameraPage) { gatedBody }
+    
+    }
+
+    
+    @ViewBuilder
+    
+    private var gatedBody: some View {
         AmityView(configId: configId, config: { configDict in
             //
         }) { config in
@@ -61,7 +73,7 @@ public struct AmityCreateStoryPage: AmityPageView {
                                     if cameraStatus == .notDetermined || cameraStatus == .accessDenied {
                                         let alertController = UIAlertController(title: AmityLocalizedStringSet.General.permissionRequired.localizedString, message: AmityLocalizedStringSet.General.cameraAccessDenied.localizedString, preferredStyle: .alert)
                                         
-                                        let action = UIAlertAction(title: "OK", style: .default) { _ in
+                                        let action = UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .default) { _ in
                                             alertController.dismiss(animated: true)
                                         }
                                         alertController.addAction(action)
@@ -76,9 +88,9 @@ public struct AmityCreateStoryPage: AmityPageView {
                     
                     if cameraMode == .videoWithMic && videoCaptureButtonSelected {
                         Text("\(formatDuration(videoCaputreDuration))")
-                            .applyTextStyle(.bodyBold(.white))
+                            .applyTextStyle(.bodyBold(Color(AmityFixedColor.shared.white)))
                             .padding(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-                            .background(Color.red)
+                            .background(Color(AmityFixedColor.shared.live))
                             .cornerRadius(4)
                             .frame(width: 60, height: 26)
                             .offset(y: 23)
@@ -152,7 +164,7 @@ public struct AmityCreateStoryPage: AmityPageView {
                 
                 SegmentedPickerView(titles: segmentedPickerTitles, currentIndex: $selectedPickerIndex)
                     .frame(width: 244, height: 44)
-                    .background(Color(UIColor(hex: "#292B32")))
+                    .background(Color(AmityFixedColor.shared.storySelectionBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 24.0))
                     .padding([.bottom, .top], 16)
                 
@@ -208,7 +220,7 @@ public struct AmityCreateStoryPage: AmityPageView {
                 Circle()
                     .trim(from: 0, to: videoCaptureProgress)
                     .stroke(
-                        Color.red,
+                        Color(AmityFixedColor.shared.live),
                         style: StrokeStyle(
                             lineWidth: 7.0,
                             lineCap: .square
@@ -218,7 +230,6 @@ public struct AmityCreateStoryPage: AmityPageView {
                     .frame(width: 67, height: 67)
             }
             .frame(width: 72, height: 72)
-            .offset(x: 0, y: -32)
         }
         .buttonStyle(.plain)
         .overlay(
@@ -231,6 +242,7 @@ public struct AmityCreateStoryPage: AmityPageView {
                 videoCaptureButtonSelected.toggle()
             })
         )
+        .offset(x: 0, y: -32)
         .onChange(of: videoCaptureButtonSelected) { isSelected in
             isSelected ? startRecordingVideo() : stopRecordingVideo()
         }

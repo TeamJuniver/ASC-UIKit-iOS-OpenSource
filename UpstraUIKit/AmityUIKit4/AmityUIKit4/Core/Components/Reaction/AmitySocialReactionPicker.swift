@@ -186,7 +186,7 @@ public struct AmitySocialReactionPicker: AmityComponentView {
                         }
                         .overlay(
                             ZStack {
-                                Text(reaction.name.capitalizeFirstLetter())
+                                Text(AmityStringProvider.common.resolveReactionDisplayName(reaction.name))
                                     .applyTextStyle(.captionSmall(.white))
                                     .lineLimit(1)
                                     .padding(.horizontal, 6)
@@ -209,6 +209,12 @@ public struct AmitySocialReactionPicker: AmityComponentView {
                 }
             }
         )
+    
+        // Applies the theme and, with it, AmityModuleGate — this component
+    
+        // built a view config carrying its componentId and never asked.
+    
+        .updateTheme(with: viewConfig)
     }
 }
 
@@ -276,8 +282,8 @@ public class AmitySocialReactionPickerViewModel: ObservableObject {
                     self.onReactionAdded?(reaction)
                 }
             } catch {
-                Log.add(event: .error, "Failed to add or remove reaction: \(error.localizedDescription)")
-                Toast.showToast(style: .warning, message: "Oops, something went wrong.")
+                Log.add(event: .error, "Failed to add or remove reaction: \(reaction) \(error.localizedDescription)")
+                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.oopsSomethingWentWrong.localizedString)
             }
         }
     }

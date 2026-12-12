@@ -1,0 +1,416 @@
+//
+//  AmityChatMessageComposeBar.swift
+//  AmityUIKit4
+//
+//  Compose bar used by DM (AmityChatPage) and group chat (AmityGroupChatPage).
+//  Identical to AmityLiveChatMessageComposeBar except:
+//    - Default pageId is nil (not .liveChatPage).
+//    - Camera picker is presented with fullScreenCover so the native
+//      UIImagePickerController camera UI shows both Photo and Video mode
+//      toggles without being clipped by a sheet card.
+//  AmityLiveChatMessageComposeBar is left untouched for the live-stream overlay.
+//
+
+import SwiftUI
+import AmitySDK
+import PhotosUI
+
+public struct AmityChatMessageComposeBar: AmityComponentView {
+
+    public var pageId: PageId?
+
+    public var id: ComponentId {
+        return .messageComposer
+    }
+
+    private let config: Configuration
+    private let isGroupChat: Bool
+
+    @StateObject var viewModel: AmityMessageComposerViewModel
+    @StateObject var textEditorViewModel: AmityTextEditorViewModel
+    @State private var mentionData: MentionData = MentionData()
+
+    @State private var activeAlert: ComposeAlert?
+    private enum ComposeAlert: Identifiable {
+        case longMessage
+        case mentionLimit
+        case cameraDenied
+        var id: Self { self }
+    }
+    @State private var showingMediaPicker = false
+    @State private var showingCameraPicker = false
+    @State private var isSendingMedia = false
+    @State private var showMediaSection = false
+    private var chatPageViewModel: AmityChatRoomViewModel
+
+    @StateObject private var viewConfig: AmityViewConfigController
+
+    public init(viewModel: AmityChatRoomViewModel, pageId: PageId? = nil, isGroupChat: Bool = false) {
+        self.pageId = pageId
+        self.isGroupChat = isGroupChat
+        self.chatPageViewModel = viewModel
+        self.config = Configuration.init(pageId: pageId, componentId: .messageComposer)
+        self._viewModel = StateObject(wrappedValue: viewModel.composer)
+        self._textEditorViewModel = StateObject(wrappedValue: AmityTextEditorViewModel(mentionManager: MentionManager(withType: .message(subChannelId: viewModel.channelId))))
+        self._viewConfig = StateObject(wrappedValue: AmityViewConfigController(pageId: pageId, componentId: .messageComposer))
+    }
+
+    @State private var input: String = ""
+    @State private var mentionedUsers: [AmityMentionUserModel] = []
+    @State private var draftBeforeEdit: String? = nil
+    @State private var replyParentToken: AmityNotificationToken? = nil
+    @State private var replyParentMessageId: String? = nil
+    @State private var isReplyParentDeleted: Bool = false
+    private let chatManager = ChatManager()
+
+    private var isMuteBlocked: Bool {
+        chatPageViewModel.messageList.isComposerMuted
+    }
+
+    // Bottom-aligns the 32pt accessory buttons to the boxed input with an 8pt inset.
+    private let composerButtonBottomInset: CGFloat = 8
+
+    public var body: some View {
+        VStack(spacing: 0) {
+
+            if case let .edit(message) = viewModel.action {
+                AmityTextMessageEditPreview(message: message) {
+                    let restored = draftBeforeEdit ?? ""
+                    viewModel.action = .default
+                    input = restored
+                    textEditorViewModel.textView.text = restored
+                    draftBeforeEdit = nil
+                }
+            }
+
+            if case let .reply(message) = viewModel.action {
+                AmityTextMessageReplyPreview(message: message, isParentUnavailable: isReplyParentDeleted) {
+                    viewModel.action = .default
+                    isReplyParentDeleted = false
+                    input = ""
+                }
+                .accessibilityIdentifier(AccessibilityID.Chat.ReplyPanel.container)
+            }
+
+            Rectangle()
+                .fill(Color(viewConfig.color(.lineDividerPostDefault)))
+                .frame(height: 1)
+
+            HStack(alignment: .bottom, spacing: 12) {
+
+                if !isEditing {
+                    AmityButton(
+                        variant: .icon,
+                        hierarchy: .secondary,
+                        style: .filled,
+                        iconSize: .size32,
+                        icon: showMediaSection ? .crossR : .plusR,
+                        isDisabled: chatPageViewModel.messageList.isComposerMuted,
+                        viewConfig: viewConfig
+                    ) {
+                        if showMediaSection {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showMediaSection = false
+                            }
+                        } else {
+                            textEditorViewModel.textView.resignFirstResponder()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showMediaSection = true
+                            }
+                        }
+                    }
+                    .padding(.bottom, composerButtonBottomInset)
+                }
+
+                AmityMessageTextEditorView(textEditorViewModel, text: $input, mentionData: $mentionData, mentionedUsers: $mentionedUsers, textViewHeight: 34)
+                    .displayInlineSuggestionView(isGroupChat)
+                    .placeholder(config.text.placeholder)
+                    .padding([.horizontal], 12)
+                    .padding([.vertical], 6)
+                    .background(RoundedRectangle(cornerRadius: 24)
+                        .fill(Color(viewConfig.color(.surfaceInputBoxedInputDefault)))
+                    )
+                    .accessibilityIdentifier(AccessibilityID.Chat.MessageComposer.textField)
+                    .disabled(chatPageViewModel.messageList.isComposerMuted)
+                    .onChange(of: input) { _ in
+                        if showMediaSection {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showMediaSection = false
+                            }
+                        }
+                    }
+
+                if !showMediaSection && !showingMediaPicker && !showingCameraPicker && !isSendingMedia {
+                    let isSendBlocked = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isReplyParentDeleted || isMuteBlocked
+                    AmityButton(
+                        variant: .icon,
+                        hierarchy: isSendBlocked ? .secondary : .primary,
+                        style: .filled,
+                        iconSize: .size32,
+                        icon: .arrowUpR,
+                        isDisabled: isSendBlocked,
+                        viewConfig: viewConfig
+                    ) {
+                        guard !isMuteBlocked else { return }
+                        let currentAction = viewModel.action
+                        let currentInput = input
+
+                        if currentInput.count > config.messageLimit {
+                            activeAlert = .longMessage
+                        } else {
+                            Task {
+                                do {
+                                    switch currentAction {
+                                    case .default:
+                                        try await viewModel.createTextMessage(text: currentInput, mentionData: mentionData)
+                                        mentionData = MentionData()
+                                    case .edit:
+                                        try await viewModel.updateTextMessage(text: currentInput, mentionData: mentionData)
+                                        mentionData = MentionData()
+                                    case .reply:
+                                        try await viewModel.createReplyMessage(text: currentInput, mentionData: mentionData)
+                                        mentionData = MentionData()
+                                        await MainActor.run {
+                                            textEditorViewModel.textView.resignFirstResponder()
+                                        }
+                                    }
+                                } catch {
+                                    let errorMessage: String
+                                    if error.isAmityErrorCode(.banWordFound) {
+                                        errorMessage = AmityLocalizedStringSet.Chat.toastBannedWord.localizedString
+                                    } else if error.isAmityErrorCode(.linkNotAllowed) {
+                                        errorMessage = AmityLocalizedStringSet.Chat.toastLinkNotAllow.localizedString
+                                    } else if case .reply = currentAction, error.isAmityErrorCode(.itemNotFound) {
+                                        errorMessage = AmityLocalizedStringSet.Chat.toastReplyParentDeleted.localizedString
+                                    } else {
+                                        errorMessage = AmityLocalizedStringSet.Chat.mediaFailedToSend.localizedString
+                                    }
+                                    chatPageViewModel.showToastMessage(message: errorMessage, style: .warning)
+                                }
+                            }
+                            input = ""
+                            textEditorViewModel.reset()
+                            draftBeforeEdit = nil
+                        }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Chat.MessageComposer.sendButton)
+                    .padding(.bottom, composerButtonBottomInset)
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 16)
+            .background(Color(viewConfig.color(.surfacePageBackgroundDefault)))
+            .onChange(of: isGroupChat ? textEditorViewModel.reachMentionLimit : false) { isReached in
+                if isReached {
+                    activeAlert = .mentionLimit
+                    textEditorViewModel.reachMentionLimit = false
+                }
+            }
+            .onReceive(viewModel.$action) { newAction in
+                switch newAction {
+                case .edit:
+                    SuggestionOverlayWindow.setTopReservedInset(48 + 1)
+                case .reply:
+                    SuggestionOverlayWindow.setTopReservedInset(62 + 1)
+                case .default:
+                    SuggestionOverlayWindow.setTopReservedInset(0)
+                }
+
+                if case let .edit(message) = newAction, draftBeforeEdit == nil {
+                    draftBeforeEdit = input
+                    input = message.text
+                    textEditorViewModel.textView.text = message.text
+
+                    if let metadata = message.metadata, !metadata.isEmpty {
+                        textEditorViewModel.mentionManager.setMentions(metadata: metadata, inText: message.text)
+                        mentionData.metadata = textEditorViewModel.mentionManager.getMetadata()
+                        mentionData.mentionee = textEditorViewModel.mentionManager.getMentionees()
+                    }
+                }
+                if case let .reply(message) = newAction {
+                    DispatchQueue.main.async {
+                        textEditorViewModel.textView.becomeFirstResponder()
+                    }
+                    if replyParentMessageId != message.id {
+                        replyParentToken?.invalidate()
+                        replyParentToken = nil
+                        replyParentMessageId = message.id
+                        isReplyParentDeleted = false
+                        replyParentToken = chatManager.getMessage(messageId: message.id).observe { liveObject, _ in
+                            guard let snapshot = liveObject.snapshot, snapshot.isDeleted else { return }
+                            DispatchQueue.main.async {
+                                isReplyParentDeleted = true
+                            }
+                        }
+                    }
+                } else {
+                    replyParentToken?.invalidate()
+                    replyParentToken = nil
+                    replyParentMessageId = nil
+                    isReplyParentDeleted = false
+                }
+            }
+
+            if showMediaSection {
+                mediaSection
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .keyboardTapOutsideSkip()
+        .updateTheme(with: viewConfig)
+        .onChange(of: isEditing) { editing in
+            if editing && showMediaSection {
+                showMediaSection = false
+            }
+        }
+        .sheet(isPresented: $showingMediaPicker) {
+            ChatMediaPickerView { selection in
+                guard let selection else { return }
+                isSendingMedia = true
+                Task {
+                    do {
+                        switch selection.kind {
+                        case .image:
+                            try await viewModel.createImageMessage(imageURL: selection.url)
+                        case .video:
+                            try await viewModel.createVideoMessage(videoURL: selection.url)
+                        }
+                    } catch {
+                        // No toast for user-cancelled uploads; keep it for genuine failures.
+                        if !error.isUploadCancelled {
+                            let toast: String = error.isInappropriateImageUpload
+                                ? AmityLocalizedStringSet.Chat.EditGroupProfile.uploadFailedMessage.localizedString
+                                : AmityLocalizedStringSet.Chat.mediaFailedToSend.localizedString
+                            chatPageViewModel.showToastMessage(message: toast, style: .warning)
+                        }
+                    }
+                    isSendingMedia = false
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $showingCameraPicker) {
+            MessageCameraPickerView { selection in
+                guard let selection else { return }
+                isSendingMedia = true
+                Task {
+                    do {
+                        switch selection.kind {
+                        case .image:
+                            try await viewModel.createImageMessage(imageURL: selection.url)
+                        case .video:
+                            try await viewModel.createVideoMessage(videoURL: selection.url)
+                        }
+                    } catch {
+                        // No toast for user-cancelled uploads; keep it for genuine failures.
+                        if !error.isUploadCancelled {
+                            let toast: String = error.isInappropriateImageUpload
+                                ? AmityLocalizedStringSet.Chat.EditGroupProfile.uploadFailedMessage.localizedString
+                                : AmityLocalizedStringSet.Chat.mediaFailedToSend.localizedString
+                            chatPageViewModel.showToastMessage(message: toast, style: .warning)
+                        }
+                    }
+                    isSendingMedia = false
+                }
+            }
+        }
+        .alert(item: $activeAlert) { alert in
+            switch alert {
+            case .longMessage:
+                return Alert(
+                    title: Text(AmityLocalizedStringSet.Chat.charLimitAlertTitle.localizedString),
+                    message: Text(AmityLocalizedStringSet.Chat.charLimitAlertMessage.localizedString),
+                    dismissButton: .default(Text(AmityLocalizedStringSet.Chat.doneButton.localizedString))
+                )
+            case .mentionLimit:
+                return Alert(
+                    title: Text(AmityLocalizedStringSet.Chat.reachMentionLimitTitle.localizedString),
+                    message: Text(AmityLocalizedStringSet.Chat.reachMentionLimitMessage.localizedString),
+                    dismissButton: .default(Text(AmityLocalizedStringSet.Chat.okButton.localizedString))
+                )
+            case .cameraDenied:
+                return CameraPermission.deniedAlert()
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private var isEditing: Bool {
+        if case .edit = viewModel.action { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private var mediaSection: some View {
+        HStack(spacing: 72) {
+            mediaButton(
+                image: AmityIcon.DesignSystem.cameraR.imageResource,
+                label: AmityLocalizedStringSet.Chat.camera.localizedString
+            ) {
+                showMediaSection = false
+                CameraPermission.request { granted in
+                    if granted {
+                        showingCameraPicker = true
+                    } else {
+                        activeAlert = .cameraDenied
+                    }
+                }
+            }
+            mediaButton(
+                image: AmityIcon.DesignSystem.imageR.imageResource,
+                label: AmityLocalizedStringSet.Chat.mediaButton.localizedString
+            ) {
+                showMediaSection = false
+                showingMediaPicker = true
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .background(Color(viewConfig.color(.surfacePageBackgroundDefault)))
+    }
+
+    @ViewBuilder
+    private func mediaButton(image: ImageResource, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(image)
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 40, height: 40)
+                    .foregroundColor(Color(viewConfig.color(.iconListLeadingDefaultDefault)))
+                Text(label)
+                    .applyTextStyle(.caption(Color(viewConfig.color(.textListTextDescriptionDefaultDefault))))
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(chatPageViewModel.messageList.isComposerMuted)
+    }
+
+    struct Configuration: UIKitConfigurable {
+
+        var pageId: PageId?
+        var componentId: ComponentId?
+        var elementId: ElementId?
+
+        var messageLimit = 10000
+        var text: TextConfig = .init(config: [:])
+
+        init(pageId: PageId?, componentId: ComponentId?) {
+            self.pageId = pageId
+            self.componentId = componentId
+            self.elementId = nil
+
+            let mainConfig = AmityUIKitConfigController.shared.getConfig(configId: configId)
+            self.text = TextConfig(config: mainConfig)
+            self.messageLimit = mainConfig["message_limit"] as? Int ?? 10000
+        }
+
+        struct TextConfig {
+            let placeholder: String
+            init(config: [String: Any]) {
+                self.placeholder = config["placeholder_text"] as? String ?? AmityLocalizedStringSet.Chat.messagePlaceholder.localizedString
+            }
+        }
+    }
+}
