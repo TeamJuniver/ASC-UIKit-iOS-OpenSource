@@ -3,15 +3,19 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 70;
+	objectVersion = 76;
 	objects = {
 
 /* Begin PBXBuildFile section */
-		681CB9742F6D320E004655B5 /* SharedFrameworks in Frameworks */ = {isa = PBXBuildFile; productRef = 681CB9732F6D320E004655B5 /* SharedFrameworks */; };
+		07FB896FAF0F4635AACD1E12 /* ChatListRowTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A830DC07B745B3D14B30D359 /* ChatListRowTimeTests.swift */; };
 		684AE0FC2B0C5B0200FD7270 /* AmityUIKit4.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 684AE0F12B0C5B0200FD7270 /* AmityUIKit4.framework */; };
 		684AE1012B0C5B0200FD7270 /* AmityUIKit4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684AE1002B0C5B0200FD7270 /* AmityUIKit4Tests.swift */; };
 		685F16C22BFCABAD0016685F /* AmityReactionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 685F16C12BFCABAD0016685F /* AmityReactionList.swift */; };
 		685F16C62BFCABB50016685F /* ReactionTabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 685F16C52BFCABB50016685F /* ReactionTabBarView.swift */; };
+		68AA10012F00000000000011 /* AmityModuleFlagTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68AA10012F00000000000001 /* AmityModuleFlagTests.swift */; };
+		68AA10012F00000000000012 /* AmityModuleAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68AA10012F00000000000002 /* AmityModuleAvailabilityTests.swift */; };
+		68AA10012F00000000000013 /* AmityInternalLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68AA10012F00000000000003 /* AmityInternalLinkTests.swift */; };
+		7C57F3184E3A0906CC62576B /* ChannelListSortByConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06B5D340F57A7CB300CC920 /* ChannelListSortByConfigTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -30,10 +34,8 @@
 		684AE0F12B0C5B0200FD7270 /* AmityUIKit4.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = AmityUIKit4.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		684AE0FB2B0C5B0200FD7270 /* AmityUIKit4Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AmityUIKit4Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		684AE1002B0C5B0200FD7270 /* AmityUIKit4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmityUIKit4Tests.swift; sourceTree = "<group>"; };
-		684AE10E2B0C5D2000FD7270 /* AmitySDK.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AmitySDK.xcframework; path = ../EkoMessagingSDKUIKitIOS/UpstraUIKit/Shared/AmitySDK.xcframework; sourceTree = "<group>"; };
 		684AE10F2B0C5D2000FD7270 /* Realm.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Realm.xcframework; path = ../EkoMessagingSDKUIKitIOS/UpstraUIKit/Shared/Realm.xcframework; sourceTree = "<group>"; };
 		684AE1102B0C5D2000FD7270 /* RealmSwift.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = RealmSwift.xcframework; path = ../EkoMessagingSDKUIKitIOS/UpstraUIKit/Shared/RealmSwift.xcframework; sourceTree = "<group>"; };
-		684AE1332B0C968F00FD7270 /* AmitySDK.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AmitySDK.xcframework; path = ../Shared/AmitySDK.xcframework; sourceTree = "<group>"; };
 		684AE1342B0C968F00FD7270 /* Realm.xcframework */ = {isa = PBXFileReference; expectedSignature = "AppleDeveloperProgram:37Z583JR6K:Amity Technologies (Thailand) Co., Ltd."; lastKnownFileType = wrapper.xcframework; name = Realm.xcframework; path = ../Shared/Realm.xcframework; sourceTree = "<group>"; };
 		684AE1352B0C968F00FD7270 /* RealmSwift.xcframework */ = {isa = PBXFileReference; expectedSignature = "AppleDeveloperProgram:37Z583JR6K:Eko Corporation Company Limited"; lastKnownFileType = wrapper.xcframework; name = RealmSwift.xcframework; path = ../Shared/RealmSwift.xcframework; sourceTree = "<group>"; };
 		685F16C12BFCABAD0016685F /* AmityReactionList.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = AmityReactionList.swift; path = AmityUIKit4/Core/Components/Reaction/AmityReactionList.swift; sourceTree = SOURCE_ROOT; };
@@ -42,24 +44,31 @@
 		6869148D2CB7FB6100D64409 /* AmityVideoPlayerKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AmityVideoPlayerKit.xcframework; path = ../Shared/AmityVideoPlayerKit.xcframework; sourceTree = "<group>"; };
 		686914912CB7FBBC00D64409 /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = ../Shared/MobileVLCKit.xcframework; sourceTree = "<group>"; };
 		689EE69A2BECC07800927D51 /* AmityUIKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = AmityUIKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		68AA10012F00000000000001 /* AmityModuleFlagTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmityModuleFlagTests.swift; sourceTree = "<group>"; };
+		68AA10012F00000000000002 /* AmityModuleAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmityModuleAvailabilityTests.swift; sourceTree = "<group>"; };
+		68AA10012F00000000000003 /* AmityInternalLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmityInternalLinkTests.swift; sourceTree = "<group>"; };
 		926C522D2CB91DA40085CA64 /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = ../Shared/MobileVLCKit.xcframework; sourceTree = "<group>"; };
 		926C52312CB91DAA0085CA64 /* AmityVideoPlayerKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AmityVideoPlayerKit.xcframework; path = ../Shared/AmityVideoPlayerKit.xcframework; sourceTree = "<group>"; };
+		A830DC07B745B3D14B30D359 /* ChatListRowTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config/ChatListRowTimeTests.swift; sourceTree = "<group>"; };
+		C06B5D340F57A7CB300CC920 /* ChannelListSortByConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config/ChannelListSortByConfigTests.swift; sourceTree = "<group>"; };
 		ED84C3732D7AB16C006FD1DA /* AmityLiveVideoBroadcastKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AmityLiveVideoBroadcastKit.xcframework; path = ../Shared/AmityLiveVideoBroadcastKit.xcframework; sourceTree = "<group>"; };
 		ED8C1C392DF1493A00F4AE80 /* AmityJoinRequestContentComponentBehavior.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmityJoinRequestContentComponentBehavior.swift; sourceTree = "<group>"; };
 		EDA3AF992E24C3DF00473F1E /* ShareActivitySheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareActivitySheetView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		68E4729D2E2FA87B00F01375 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		68E4729D2E2FA87B00F01375 /* Exceptions for "AmityUIKit4" folder in "AmityUIKit4" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				/Localized/Core/Localization/AmityLocalizable.strings,
 				Ads/AssetSync/AssetSyncEngine.swift,
+				Ads/Database/CoreDataStore.swift,
+				Ads/Database/DataStore.xcdatamodeld,
+				Ads/Database/FetchableModel.swift,
 				Ads/Engine/AdEngine.swift,
 				Ads/Models/AdAsset.swift,
 				Ads/Models/AdSeenEvent.swift,
-				Ads/Models/RealmStore.swift,
 				"Ads/Models/SDKModel+Extension.swift",
-				Ads/Models/UIKitRealmModel.swift,
 				Ads/Paginator/FixedFrequencyAdInjector.swift,
 				Ads/Paginator/StoryFixedFrequencyAdInjector.swift,
 				Ads/Paginator/TimeWindowAdsInjector.swift,
@@ -73,16 +82,28 @@
 				AmityUIKitConfig.json,
 				Assets.xcassets,
 				Chat/Behaviours/ChatBehavior.swift,
+				Chat/Components/Bubble/AmityChatMessageQuickReaction.swift,
+				Chat/Components/Bubble/AmityChatMessageReactionPreview.swift,
+				Chat/Components/Bubble/AmityChatMessageReceiverView.swift,
+				Chat/Components/Bubble/AmityChatMessageSenderView.swift,
 				Chat/Components/Bubble/AmityLiveChatMessageReactionPreview.swift,
 				Chat/Components/Bubble/AmityMessageAction.swift,
+				Chat/Components/Bubble/ChatMessageBubble.swift,
+				Chat/Components/Bubble/ChatMessageBubbleView.swift,
+				Chat/Components/Bubble/ChatMessageBubbleViewModel.swift,
 				Chat/Components/Bubble/LiveChat/AmityLiveChatMessageReceiverView.swift,
 				Chat/Components/Bubble/LiveChat/AmityLiveChatMessageSenderView.swift,
 				Chat/Components/Bubble/LiveChat/LiveChatMessageBubble.swift,
 				Chat/Components/Bubble/LiveChat/LiveChatMessageBubbleView.swift,
 				Chat/Components/Bubble/LiveChat/Reaction/AmityLiveChatMessageQuickReaction.swift,
 				Chat/Components/Bubble/LiveChat/Reaction/AmityLiveChatMessageReactionPicker.swift,
+				Chat/Components/Bubble/MediaBubbleView.swift,
 				Chat/Components/Bubble/MessageAvatarView.swift,
+				Chat/Components/Bubble/MessageLinkPreviewView.swift,
 				Chat/Components/Bubble/MessageStatusView.swift,
+				Chat/Components/Bubble/OverflowDetectingText.swift,
+				Chat/Components/Bubble/VideoMessageFullScreenView.swift,
+				Chat/Components/Composer/AmityChatMessageComposeBar.swift,
 				Chat/Components/Composer/AmityLiveChatMessageComposeBar.swift,
 				Chat/Components/Composer/AmityMentionUserListView.swift,
 				Chat/Components/Composer/AmityMessageComposerViewModel.swift,
@@ -90,18 +111,58 @@
 				Chat/Components/Composer/AmityTextMessageReplyPreview.swift,
 				Chat/Components/Composer/Elements/AmityMessageTextEditorView.swift,
 				Chat/Components/Composer/Elements/ExpandableTextEditorView.swift,
+				Chat/Components/Composer/MessageCameraPickerView.swift,
+				Chat/Components/Composer/MessageFilePickerView.swift,
+				Chat/Components/ConversationChatUserAction/AmityConversationChatUserActionComponent.swift,
 				Chat/Components/EmptyStates/AmityEmptyStateView.swift,
+				Chat/Components/GroupMemberAction/AmityGroupMemberActionComponent.swift,
 				Chat/Components/Header/AmityLiveChatHeader.swift,
 				Chat/Components/Header/AmityLiveChatHeaderViewModel.swift,
+				Chat/Components/MessageList/AmityChatMessageListComponent.swift,
+				Chat/Components/MessageList/AmityChatMessageListViewModel.swift,
 				Chat/Components/MessageList/AmityLiveChatMessageList.swift,
 				Chat/Components/MessageList/AmityMessageListViewModel.swift,
+				Chat/Components/MessageList/ChatScrollCoordinator.swift,
 				Chat/Components/MessageList/MessageCache.swift,
+				Chat/Components/MessageOverlay/ChatMessageActionOverlayView.swift,
+				Chat/Components/MessageOverlay/ChatMessageActionView.swift,
+				Chat/Components/Reaction/ChatReactionListContent.swift,
+				Chat/Components/Reaction/ChatReactionListHeader.swift,
+				Chat/Elements/AmityChatUserProfileImageView.swift,
 				Chat/Elements/ChatElement.swift,
 				Chat/Managers/ChannelManager.swift,
 				Chat/Managers/ChatManager.swift,
+				Chat/Managers/MessageMediaSaver.swift,
 				Chat/Model/MessageModel.swift,
+				Chat/Pages/AddGroupMember/AmityAddGroupMemberPage.swift,
+				Chat/Pages/AmityChatRoomViewModel.swift,
 				Chat/Pages/AmityLiveChatPage.swift,
 				Chat/Pages/AmityLiveChatPageViewModel.swift,
+				Chat/Pages/ArchivedChat/AmityArchivedChatPage.swift,
+				Chat/Pages/ArchivedChat/AmityArchivedChatViewModel.swift,
+				Chat/Pages/BannedGroupMember/AmityBannedGroupMemberListPage.swift,
+				Chat/Pages/ChatHome/AmityChatHomePage.swift,
+				Chat/Pages/ChatHome/AmityChatHomeViewModel.swift,
+				Chat/Pages/ChatHome/AmityChatListComponent.swift,
+				Chat/Pages/ChatHome/AmityChatListItemView.swift,
+				Chat/Pages/ContentReport/AmityChatContentReportInputPage.swift,
+				Chat/Pages/ContentReport/AmityChatContentReportPage.swift,
+				Chat/Pages/ContentReport/AmityChatContentReportPageViewModel.swift,
+				Chat/Pages/ContentReport/ChatContentReportSubmissionView.swift,
+				Chat/Pages/CreateConversation/AmityCreateConversationPage.swift,
+				Chat/Pages/CreateGroupChat/AmityCreateGroupChatPage.swift,
+				Chat/Pages/CreateGroupChat/AmitySelectGroupMemberPage.swift,
+				Chat/Pages/DirectChat/AmityChatPage.swift,
+				Chat/Pages/EditGroupMemberPermission/AmityEditGroupMemberPermissionsPage.swift,
+				Chat/Pages/EditGroupNotification/AmityEditGroupNotificationPage.swift,
+				Chat/Pages/EditGroupProfile/AmityEditGroupProfilePage.swift,
+				Chat/Pages/FullTextMessage/AmityChatFullTextPage.swift,
+				Chat/Pages/GroupChat/AmityGroupChatPage.swift,
+				Chat/Pages/GroupMemberList/AmityGroupMemberListPage.swift,
+				Chat/Pages/GroupNotificationPreference/AmityGroupNotificationPreferencePage.swift,
+				Chat/Pages/GroupSetting/AmityGroupSettingPage.swift,
+				Chat/Pages/SearchChannel/AmitySearchChannelPage.swift,
+				Chat/Pages/SearchChannel/AmitySearchChannelViewModel.swift,
 				Clip/Page/Capture/AmityCreateClipPostPage.swift,
 				Clip/Page/Capture/AmityCreateClipPostPageViewModel.swift,
 				Clip/Page/ClipPostAlert.swift,
@@ -146,11 +207,13 @@
 				Core/CustomViewModifiers/ShakeEffect.swift,
 				Core/CustomViews/ActivityIndicatorView.swift,
 				Core/CustomViews/AmityButtonStyle.swift,
+				Core/CustomViews/AmityCheckboxSelectedIndicator.swift,
+				Core/CustomViews/AmityModeratorBadge.swift,
 				Core/CustomViews/AmityNavigationBar.swift,
+				Core/CustomViews/AmityPopoverMenu.swift,
+				Core/CustomViews/AmityRadioSelectedIndicator.swift,
 				Core/CustomViews/AmityTextEditorView.swift,
-				Core/CustomViews/AmityVideoPlayerView.swift,
 				Core/CustomViews/AsyncImage.swift,
-				Core/CustomViews/AVPlayerView.swift,
 				Core/CustomViews/BottomSheetDragIndicator.swift,
 				Core/CustomViews/BottomSheetItemView.swift,
 				Core/CustomViews/BottomSheetRadioItemView.swift,
@@ -165,8 +228,28 @@
 				Core/CustomViews/MultiSelectionMediaPicker.swift,
 				Core/CustomViews/SegmentedPickerView.swift,
 				Core/CustomViews/ShareActivitySheetView.swift,
+				Core/CustomViews/TextEditorSuggestionView.swift,
 				Core/CustomViews/Toast.swift,
 				Core/CustomViews/Toast.xib,
+				Core/DesignSystem/Atoms/AmityAvatar.swift,
+				Core/DesignSystem/Atoms/AmityBadge.swift,
+				Core/DesignSystem/Atoms/AmityBanner.swift,
+				Core/DesignSystem/Atoms/AmityButton.swift,
+				Core/DesignSystem/Atoms/AmityChip.swift,
+				Core/DesignSystem/Atoms/AmityDateTime.swift,
+				Core/DesignSystem/Atoms/AmityDivider.swift,
+				Core/DesignSystem/Atoms/AmityEmptyState.swift,
+				Core/DesignSystem/Atoms/AmityInput.swift,
+				Core/DesignSystem/Atoms/AmityList.swift,
+				Core/DesignSystem/Atoms/AmityLoader.swift,
+				Core/DesignSystem/Atoms/AmityPopover.swift,
+				Core/DesignSystem/Atoms/AmityProgress.swift,
+				Core/DesignSystem/Atoms/AmityReaction.swift,
+				Core/DesignSystem/Atoms/AmitySelection.swift,
+				Core/DesignSystem/Atoms/AmitySheet.swift,
+				Core/DesignSystem/Atoms/AmityTab.swift,
+				Core/DesignSystem/Atoms/AmityToast.swift,
+				Core/DesignSystem/Atoms/AmityToggle.swift,
 				Core/Extenral/BottomSheet/BottomSheet.swift,
 				Core/Extenral/BottomSheet/RoundedCorner.swift,
 				Core/Extenral/BottomSheet/ViewExtension.swift,
@@ -239,6 +322,30 @@
 				"Core/Extenral/Kingfisher/Utility/String+SHA256.swift",
 				Core/Extenral/Kingfisher/Views/AnimatedImageView.swift,
 				Core/Extenral/Kingfisher/Views/Indicator.swift,
+				Core/Extenral/LiveKitComponents/Audio/AudioProcessor.swift,
+				Core/Extenral/LiveKitComponents/Components.swift,
+				Core/Extenral/LiveKitComponents/ForEach/ForEachParticipant.swift,
+				Core/Extenral/LiveKitComponents/ForEach/ForEachTrack.swift,
+				Core/Extenral/LiveKitComponents/ParticipantLayout.swift,
+				Core/Extenral/LiveKitComponents/Scopes/ComponentsScope.swift,
+				Core/Extenral/LiveKitComponents/Scopes/RoomScope.swift,
+				Core/Extenral/LiveKitComponents/Support/Extensions/GeometryProxy.swift,
+				Core/Extenral/LiveKitComponents/Support/HorVStack.swift,
+				Core/Extenral/LiveKitComponents/Support/LazyHorVGrid.swift,
+				Core/Extenral/LiveKitComponents/Types/TrackReference.swift,
+				Core/Extenral/LiveKitComponents/Types/UIOptions.swift,
+				Core/Extenral/LiveKitComponents/UI/Buttons/CameraSwitchPositionButton.swift,
+				Core/Extenral/LiveKitComponents/UI/Buttons/CameraToggleButton.swift,
+				Core/Extenral/LiveKitComponents/UI/Buttons/DisconnectRoomButton.swift,
+				Core/Extenral/LiveKitComponents/UI/Buttons/MicrophoneToggleButton.swift,
+				Core/Extenral/LiveKitComponents/UI/LocalCameraPreview.swift,
+				Core/Extenral/LiveKitComponents/UI/Participant/ConnectionQualityIndicatorView.swift,
+				Core/Extenral/LiveKitComponents/UI/Participant/ParticipantInformationView.swift,
+				Core/Extenral/LiveKitComponents/UI/Participant/ParticipantView.swift,
+				Core/Extenral/LiveKitComponents/UI/Room/ControlsView.swift,
+				Core/Extenral/LiveKitComponents/UI/Room/LocalCameraVideoView.swift,
+				Core/Extenral/LiveKitComponents/UI/TrackPublication/VideoTrackView.swift,
+				Core/Extenral/LiveKitComponents/UI/Visualizer/BarAudioVisualizer.swift,
 				Core/Extenral/Pager/SwiftUIPager/Helpers/Buildable.swift,
 				"Core/Extenral/Pager/SwiftUIPager/Helpers/CGPoint+Angle.swift",
 				Core/Extenral/Pager/SwiftUIPager/Helpers/OnAnimationCompletedModifier.swift,
@@ -332,10 +439,13 @@
 				Core/Extenral/VideoPlayer/GSPlayer/Classes/View/VideoFullscreenTransitioner.swift,
 				Core/Extenral/VideoPlayer/GSPlayer/Classes/View/VideoPlayerView.swift,
 				Core/Extenral/VideoPlayer/VideoPlayer.swift,
+				"Core/Extensions/AmityChannel+AvatarResolution.swift",
+				"Core/Extensions/AmityChannel+Extension.swift",
 				"Core/Extensions/AmityCommunityMember+Extension.swift",
 				"Core/Extensions/AmityCommunityNotificaitonSettings+Extension.swift",
 				"Core/Extensions/AmityInvitation+Extension.swift",
 				"Core/Extensions/AmityMediaSize+Extension.swift",
+				"Core/Extensions/AmityUser+AvatarResolution.swift",
 				"Core/Extensions/Array+Extension.swift",
 				"Core/Extensions/Codable+Extension.swift",
 				"Core/Extensions/Date+Extension.swift",
@@ -344,6 +454,7 @@
 				"Core/Extensions/Int+Extension.swift",
 				"Core/Extensions/Notification+Extension.swift",
 				"Core/Extensions/NSAttributedString+Extension.swift",
+				Core/Extensions/PresentationDismissHandler.swift,
 				"Core/Extensions/String+Extension.swift",
 				"Core/Extensions/Task+Extension.swift",
 				"Core/Extensions/TimeInterval+Extension.swift",
@@ -351,9 +462,15 @@
 				"Core/Extensions/UIColor+Extension.swift",
 				"Core/Extensions/UIImage+Extension.swift",
 				"Core/Extensions/UINavigationController+Extension.swift",
-				Core/Localization/AmityLocalizable.strings,
+				"Core/Extensions/UIViewController+Extension.swift",
+				"Core/Extensions/View+Extension.swift",
+				Core/Localization/AmityStringProvider.swift,
+				Core/Localization/QALocaleVerification.swift,
 				Core/Managers/CommentManager.swift,
 				Core/Managers/CommunityManager.swift,
+				Core/Managers/CuratedContentManager.swift,
+				Core/Managers/EventCalendarManager.swift,
+				Core/Managers/EventManager.swift,
 				Core/Managers/FeedManager.swift,
 				Core/Managers/FileRepositoryManager.swift,
 				Core/Managers/InvitationManager.swift,
@@ -364,26 +481,42 @@
 				Core/Managers/NotificationTrayManager.swift,
 				Core/Managers/PollManager.swift,
 				Core/Managers/PostManager.swift,
+				Core/Managers/ProductManager.swift,
+				Core/Managers/ProductTagManager.swift,
 				Core/Managers/ReactionManager.swift,
+				Core/Managers/RoomManager.swift,
 				Core/Managers/StoryManager.swift,
 				Core/Managers/StreamManager.swift,
 				Core/Managers/TextHighlighter.swift,
 				Core/Managers/UserManager.swift,
+				Core/Networking/AmityUIKitNetworkCapture.swift,
 				Core/Protocols/AmityComponentView.swift,
 				Core/Protocols/AmityElementView.swift,
 				Core/Protocols/AmityPageView.swift,
 				Core/Protocols/AmityView.swift,
 				Core/Protocols/AmityViewBuildable.swift,
 				Core/Protocols/AmityViewIdentifiable.swift,
+				Core/UIElements/UserDisplayNameLabel.swift,
 				Core/Utilities/AccessibilityID.swift,
+				Core/Utilities/AmityDesignSystemIcon.generated.swift,
 				Core/Utilities/AmityFileCache.swift,
 				Core/Utilities/AmityIcon.swift,
+				Core/Utilities/AmityInAppBrowser.swift,
 				Core/Utilities/AmityLocalizedStringSet.swift,
 				Core/Utilities/AmityPreviewLinkWizard.swift,
 				Core/Utilities/AmitySwiftUIHostWrapper.swift,
+				Core/Utilities/AmityKeyboardTapDismisser.swift,
+				Core/Utilities/CameraPermission.swift,
 				Core/Utilities/AmityUserAction.swift,
+				Core/Utilities/BuildInfo.swift,
+				Core/Utilities/ConfigControllers/AmityColorTokenResolver.swift,
+				Core/Utilities/ConfigControllers/AmityColorTokens.generated.swift,
 				Core/Utilities/ConfigControllers/AmityTheme.swift,
 				Core/Utilities/ConfigControllers/AmityUIKitConfigController.swift,
+				Core/Utilities/ConfigControllers/AmityUIKitFeature.swift,
+				Core/Utilities/ConfigControllers/AmityUIKitModuleAvailability.swift,
+				Core/Utilities/ConfigControllers/AmityUIKitModuleEntitlement.swift,
+				Core/Utilities/ConfigControllers/AmityUIKitModuleGraph.swift,
 				Core/Utilities/ConfigControllers/AmityViewConfigController.swift,
 				Core/Utilities/ConfigControllers/RemoteConfig.swift,
 				Core/Utilities/Constants/AmityViewId.swift,
@@ -392,31 +525,92 @@
 				Core/Utilities/ImpactFeedbackGenerator.swift,
 				Core/Utilities/KeyboardHelper.swift,
 				Core/Utilities/Log.swift,
+				Core/Utilities/Media/MediaAspectRatio.swift,
+				Core/Utilities/Media/MediaDimensionResolver.swift,
+				Core/Utilities/Media/PostMediaCap.swift,
 				Core/Utilities/MessageReactionConfiguration.swift,
 				Core/Utilities/NetworkMonitor.swift,
 				Core/Utilities/PermissionChecker.swift,
+				Core/Utilities/PlayerControlsVisibility.swift,
 				Core/Utilities/Services/AmityFileService.swift,
 				Core/Utilities/Services/AmityMessageMediaService.swift,
 				Core/Utilities/SocialReactionConfiguration.swift,
 				Core/Utilities/URLHelper.swift,
 				Core/Utilities/VideoConverter.swift,
 				Core/Utilities/WordsGrammar.swift,
+				Event/Component/AmityExploreEventFeedComponent.swift,
+				Event/Component/AmityMyEventFeedComponent.swift,
+				Event/Helpers/EventDetailPageAlert.swift,
+				Event/Helpers/EventSetupPageSheetHandler.swift,
+				Event/Models/EventDraft.swift,
+				Event/Models/EventEnums.swift,
+				Event/Models/EventLocation.swift,
+				Event/Page/AmityEventFeedViewModel.swift,
+				Event/Page/Create/AmityEventSetupPage.swift,
+				Event/Page/Create/AmityEventSetupPageViewModel.swift,
+				Event/Page/Create/AmityEventTargetSelectionPage.swift,
+				Event/Page/Display/Community/AmityCommunityEventFeedComponent.swift,
+				Event/Page/EventDetail/AmityAddCalendarEventSheetView.swift,
+				Event/Page/EventDetail/AmityEventAttendeesPage.swift,
+				Event/Page/EventDetail/AmityEventDetailPage.swift,
+				Event/Page/EventDetail/AmityEventDetailPageBehavior.swift,
+				Event/Page/EventDetail/AmityEventDetailPageViewModel.swift,
+				Event/Page/EventDetail/AmityEventDiscussionFeedComponent.swift,
+				Event/Page/EventDetail/AmityEventInfoComponent.swift,
+				Event/Page/EventDetail/AmityJoinCommunitySheetView.swift,
+				Event/Page/EventDetail/CollapseableScrollView.swift,
+				Event/Page/EventDetail/EventDetailHeaderView.swift,
+				"Event/Page/EventDetail/Views/EventDetailPage+BottomSheet.swift",
+				Event/Page/EventDetail/Views/EventDetailTabBarView.swift,
+				Event/Page/EventList/AmityPastEventsPage.swift,
+				Event/Page/EventList/AmityUpcomingEventsPage.swift,
+				Event/Page/EventList/EventCardView.swift,
+				Event/Page/EventList/HappeningNowEventComponent.swift,
+				Event/Page/EventList/HostingEventComponent.swift,
+				Event/Page/EventList/PastEventComponent.swift,
+				Event/Page/EventList/SharedEventComponent.swift,
+				Event/Page/EventList/UpcomingEventComponent.swift,
+				Event/Views/AmityDatePickerView.swift,
+				Event/Views/AmityEventLocationView.swift,
+				Event/Views/AmityTimezoneListView.swift,
 				LiveStream/Broadcast/AmityCreateLivestreamPage.swift,
-				LiveStream/Broadcast/AmityCreateLiveStreamViewModel.swift,
-				LiveStream/Broadcast/AmityLivestreamBannedPage.swift,
-				LiveStream/Broadcast/AmityLivestreamTerminatedPage.swift,
-				LiveStream/Broadcast/LiveStreamTimerService.swift,
+				LiveStream/Broadcast/Broadcaster/LiveStreamBroadcasterView.swift,
+				LiveStream/Broadcast/Broadcaster/LiveStreamBroadcasterViewModel.swift,
 				LiveStream/Broadcast/Permission/LiveStreamPermissionChecker.swift,
 				LiveStream/Broadcast/Permission/LiveStreamPermissionView.swift,
-				LiveStream/Broadcast/Views/LiveStreamBroadcastPreviewView.swift,
-				LiveStream/Broadcast/Views/LiveStreamCircularProgressBar.swift,
-				LiveStream/Broadcast/Views/LivestreamCountdownTimer.swift,
+				LiveStream/Broadcast/Views/BottomSheets/LiveStreamCoHostInviteSheet.swift,
+				LiveStream/Broadcast/Views/BottomSheets/LiveStreamCoHostJoinSheet.swift,
+				LiveStream/Broadcast/Views/BottomSheets/LiveStreamInviteCoHostViewModel.swift,
+				LiveStream/Broadcast/Views/Components/BadgeViews.swift,
+				LiveStream/Broadcast/Views/LiveStreamBackstageView.swift,
+				LiveStream/Broadcast/Views/LiveStreamConferenceView.swift,
+				LiveStream/Broadcast/Views/LiveStreamConferenceViewModel.swift,
+				LiveStream/Broadcast/Views/SupportViews/AmityLivestreamBannedPage.swift,
+				LiveStream/Broadcast/Views/SupportViews/AmityLivestreamTerminatedPage.swift,
+				LiveStream/Broadcast/Views/SupportViews/LiveStreamCircularProgressBar.swift,
+				LiveStream/Broadcast/Views/SupportViews/LiveStreamCountdownTimer.swift,
+				LiveStream/Broadcast/Views/SupportViews/LiveStreamTimerService.swift,
 				LiveStream/LiveChat/Components/AmityLiveStreamChatComposeBar.swift,
 				LiveStream/LiveChat/Components/AmityLiveStreamChatFeed.swift,
 				LiveStream/LiveChat/Components/AmityLiveStreamChatViewModel.swift,
 				LiveStream/LiveStreamAlert.swift,
-				LiveStream/Player/LivestreamPlayerView.swift,
-				LiveStream/Player/RecordedStreamPlayerView.swift,
+				LiveStream/Shared/Component/ManageProductTagListComponent.swift,
+				LiveStream/Shared/Element/LiveStreamChatBylineView.swift,
+				LiveStream/Shared/Element/LivestreamPinnedProductElement.swift,
+				LiveStream/Shared/Element/LiveViewerCountElement.swift,
+				LiveStream/Shared/Element/ManageProductTagElement.swift,
+				LiveStream/Shared/Element/PinnedMessageBannerView.swift,
+				LiveStream/Shared/Element/ProductTaggingButtonElement.swift,
+				LiveStream/ViewLiveStream/AmityLivestreamPlayerPage.swift,
+				LiveStream/ViewLiveStream/AmityLiveStreamPlayerPageViewModel.swift,
+				LiveStream/ViewLiveStream/LiveStreamViewerView.swift,
+				LiveStream/ViewLiveStream/LiveStreamViewerViewModel.swift,
+				LiveStream/ViewLiveStream/Player/LiveStreamPlaybackPlayerView.swift,
+				LiveStream/ViewLiveStream/Player/LiveStreamPlayerView.swift,
+				LiveStream/ViewLiveStream/Player/PiP/AmityPipController.swift,
+				LiveStream/ViewLiveStream/Player/PiP/PiPEligibility.swift,
+				LiveStream/ViewLiveStream/Player/RecordedStreamPlayerView.swift,
+				LiveStream/ViewLiveStream/WatchMinuteTracker.swift,
 				PrivacyInfo.xcprivacy,
 				Social/Behaviors/AmityBlockedUsersPageBehavior.swift,
 				Social/Behaviors/AmityCommunityMembershipPageBehavior.swift,
@@ -425,6 +619,7 @@
 				Social/Behaviors/AmityCommunitySearchResultComponentBehavior.swift,
 				Social/Behaviors/AmityCommunitySettingPageBehavior.swift,
 				Social/Behaviors/AmityCommunitySetupPageBehavior.swift,
+				Social/Behaviors/AmityDiscoveryWidgetComponentBehavior.swift,
 				Social/Behaviors/AmityCreatePostMenuComponentBehavior.swift,
 				Social/Behaviors/AmityGlobalFeedComponentBehavior.swift,
 				Social/Behaviors/AmityJoinRequestContentComponentBehavior.swift,
@@ -449,6 +644,8 @@
 				Social/Behaviors/AmityUserSearchResultComponentBehavior.swift,
 				Social/Components/Ads/AmityAdInfoView.swift,
 				Social/Components/Ads/AmityFeedAdContentComponent.swift,
+				Social/Components/AmityMediaFeedContainer.swift,
+				Social/Components/ChipTabButton.swift,
 				Social/Components/CommunityProfile/AmityCommunityFeedComponent.swift,
 				Social/Components/CommunityProfile/AmityCommunityHeaderComponent.swift,
 				Social/Components/CommunityProfile/AmityCommunityImageFeedComponent.swift,
@@ -458,6 +655,22 @@
 				Social/Components/CommunityProfile/EmptyCommunityFeedView.swift,
 				Social/Components/CommunityProfile/MediaFeedViewModel.swift,
 				Social/Components/CommunityProfile/PrivateCommunityFeedView.swift,
+				Social/Components/DiscoveryWidget/AmityDiscoveryWidgetComponent.swift,
+				Social/Components/DiscoveryWidget/Card/AmityDiscoveryWidgetPostCardComponent.swift,
+				Social/Components/DiscoveryWidget/Card/DiscoveryWidgetCardHeaderView.swift,
+				Social/Components/DiscoveryWidget/Card/DiscoveryWidgetCardMediaView.swift,
+				Social/Components/DiscoveryWidget/Card/DiscoveryWidgetCardTextView.swift,
+				Social/Components/DiscoveryWidget/Card/DiscoveryWidgetEngagementBarView.swift,
+				Social/Components/DiscoveryWidget/Card/DiscoveryWidgetLinkPreviewView.swift,
+				Social/Components/DiscoveryWidget/Card/Poll/DiscoveryWidgetPollImageOptionView.swift,
+				Social/Components/DiscoveryWidget/Card/Poll/DiscoveryWidgetPollResults.swift,
+				Social/Components/DiscoveryWidget/Card/Poll/DiscoveryWidgetPollTextOptionView.swift,
+				Social/Components/DiscoveryWidget/Card/Poll/DiscoveryWidgetPollView.swift,
+				Social/Components/DiscoveryWidget/DiscoveryWidgetHeaderView.swift,
+				Social/Components/DiscoveryWidget/DiscoveryWidgetLayout.swift,
+				Social/Components/DiscoveryWidget/DiscoveryWidgetSkeletonView.swift,
+				Social/Components/DiscoveryWidget/DiscoveryWidgetViewModel.swift,
+				Social/Components/ImageFeedComponent.swift,
 				Social/Components/PendingRequests/AmityJoinRequestContentComponent.swift,
 				Social/Components/PendingRequests/AmityPendingPostListComponent.swift,
 				Social/Components/PostCreation/AmityAltTextConfigComponent.swift,
@@ -465,11 +678,32 @@
 				Social/Components/PostCreation/AmityMediaAttachmentViewModel.swift,
 				Social/Components/PostCreation/AmityMediaAttatchmentComponent.swift,
 				Social/Components/PostDetail/AmityPostContentComponent.swift,
+				Social/Components/PostDetail/PostContent/AmityPostMediaVideoPlayer.swift,
+				Social/Components/PostDetail/PostContent/AmityProductCarouselView.swift,
+				Social/Components/PostDetail/PostContent/AmityProductTagBadgeView.swift,
 				Social/Components/PostDetail/PostContent/Livestream/PostContentLiveStreamView.swift,
 				Social/Components/PostDetail/PostContent/MediaViewer.swift,
 				Social/Components/PostDetail/PostContent/PostBottomSheetView.swift,
+				Social/Components/PostDetail/PostContent/PostContentEventView.swift,
 				Social/Components/PostDetail/PostContent/PostContentMediaView.swift,
+				Social/Components/PostDetail/PostContent/PostMediaCarouselView.swift,
+				Social/Components/PostDetail/PostContent/FeedAutoPlaySetting.swift,
+				Social/Components/PostDetail/PostContent/FeedAutoPlayStore.swift,
+				Social/Components/PostDetail/PostContent/FeedAutoPlaySwitch.swift,
+				Social/Components/PostDetail/PostContent/FeedInlineVideoView.swift,
+				Social/Components/PostDetail/PostContent/PostMediaFrameView.swift,
+				Social/Components/PostDetail/PostContent/PostMediaPaginationIndicator.swift,
 				Social/Components/PostDetail/PostContentSkeletonView.swift,
+				Social/Components/Products/ProductTagList/Components/AmityProductTagListComponent.swift,
+				Social/Components/Products/ProductTagList/Elements/AmityProductTagElement.swift,
+				Social/Components/Products/ProductTagList/Elements/AmityProductTagListHeaderElement.swift,
+				Social/Components/Products/ProductTagSelection/Components/AmityProductTagSelectionComponent.swift,
+				Social/Components/Products/ProductTagSelection/Elements/AmityProductTagEmptyElement.swift,
+				Social/Components/Products/ProductTagSelection/Elements/AmityProductTagNoResultElement.swift,
+				Social/Components/Products/ProductTagSelection/Elements/AmityProductTagSelectionHeaderElement.swift,
+				Social/Components/Products/ProductTagSelection/Elements/AmityProductTagSelectionItemElement.swift,
+				Social/Components/Products/ProductTagSelection/Elements/AmityProductTagSelectionSearchBarElement.swift,
+				Social/Components/Products/ViewedProductTracker.swift,
 				Social/Components/Search/AmityCommunitySearchResultComponent.swift,
 				Social/Components/Search/AmityPostSearchResultComponent.swift,
 				Social/Components/Search/AmityTopSearchBarComponent.swift,
@@ -478,6 +712,8 @@
 				Social/Components/Search/CommunityCellView.swift,
 				Social/Components/Search/UserCellSkeletonView.swift,
 				Social/Components/Search/UserCellView.swift,
+				Social/Components/SocialHome/AmityCommunitiesPageContainer.swift,
+				Social/Components/SocialHome/AmityEventPageContainer.swift,
 				Social/Components/SocialHome/AmityPostMenuComponent.swift,
 				Social/Components/SocialHome/AmitySocialHomeTopNavigationComponent.swift,
 				Social/Components/SocialHome/Explore/AmityExplorePageContainer.swift,
@@ -495,6 +731,9 @@
 				Social/Components/SocialHome/Explore/Pages/CommunitiesByCategory/AmityCommunitiesByCategoryPage.swift,
 				Social/Components/SocialHome/Explore/Pages/CommunitiesByCategory/Views/CommunityListItemView.swift,
 				Social/Components/SocialHome/Explore/Pages/CommunitiesByCategory/Views/CommunityListView.swift,
+				Social/Components/SocialHome/ForYouFeed/AmityFeedCaughtUpComponent.swift,
+				Social/Components/SocialHome/ForYouFeed/AmityForYouFeedComponent.swift,
+				Social/Components/SocialHome/ForYouFeed/ForYouFeedViewModel.swift,
 				Social/Components/SocialHome/MyCommunities/AmityMyCommunitiesComponent.swift,
 				Social/Components/SocialHome/NewsFeed/AmityEmptyNewsFeedComponent.swift,
 				Social/Components/SocialHome/NewsFeed/AmityGlobalFeedComponent.swift,
@@ -509,7 +748,6 @@
 				Social/Components/UserProfile/EmptyUserFeedView.swift,
 				Social/Components/UserProfile/UserProfileHeaderSkeletonView.swift,
 				Social/Components/VideoFeedComponent.swift,
-				Social/Components/VideoFeedTabButton.swift,
 				Social/Models/AmityCommunityCategoryModel.swift,
 				Social/Models/AmityFile.swift,
 				Social/Models/AmityFollowInfoModel.swift,
@@ -552,13 +790,12 @@
 				Social/Pages/ContentReport/AmityContentReportPage.swift,
 				Social/Pages/ContentReport/AmityContentReportPageViewModel.swift,
 				Social/Pages/ContentReport/ContentReportSubmissionView.swift,
-				Social/Pages/Livestream/AmityLivestreamPlayerPage.swift,
-				Social/Pages/Livestream/LivestreamVideoPlayerView.swift,
-				Social/Pages/Livestream/LivestreamVideoPlayerViewModel.swift,
 				Social/Pages/NotificationTray/AmityInvitationSection.swift,
 				Social/Pages/NotificationTray/AmityNotificationTrayPage.swift,
 				Social/Pages/NotificationTray/AmityNotificationTrayPageBehavior.swift,
 				Social/Pages/NotificationTray/AmityNotificationTrayPageViewModel.swift,
+				Social/Pages/NotificationTray/CoHostInviteNotiItem/CoHostInviteAvatarView.swift,
+				Social/Pages/NotificationTray/CoHostInviteNotiItem/CoHostInviteAvatarViewModel.swift,
 				Social/Pages/NotificationTray/NotificationParser.swift,
 				Social/Pages/NotificationTray/NotificationTrayItemView.swift,
 				Social/Pages/PollCreation/AmityPollPostComposerPage.swift,
@@ -575,6 +812,9 @@
 				Social/Pages/PostCreation/PostComposer/AmityPostComposerPage.swift,
 				Social/Pages/PostCreation/PostComposer/AmityPostComposerViewModel.swift,
 				Social/Pages/PostCreation/PostCreationMediaAttachmentPreviewView.swift,
+				Social/Pages/PostCreation/SelectedMediaCarouselView.swift,
+				Social/Pages/PostCreation/SelectedMediaFrameView.swift,
+				Social/Pages/PostCreation/TargetSelection/AmityEventPostTargetSelectionPage.swift,
 				Social/Pages/PostCreation/TargetSelection/AmityLivestreamPostTargetSelectionPage.swift,
 				Social/Pages/PostCreation/TargetSelection/AmityPollTargetSelectionPage.swift,
 				Social/Pages/PostCreation/TargetSelection/AmityPostTargetSelectionPage.swift,
@@ -584,8 +824,12 @@
 				Social/Pages/Search/AmityGlobalSearchViewModel.swift,
 				Social/Pages/Search/AmityMyCommunitiesSearchPage.swift,
 				Social/Pages/Search/AmitySocialGlobalSearchPage.swift,
+				Social/Pages/SocialHome/AmityErrorStatePage.swift,
+				Social/Pages/SocialHome/AmityGlobalBannedPage.swift,
 				Social/Pages/SocialHome/AmitySocialHomePage.swift,
 				Social/Pages/SocialHome/ChildViews/SocialHomeContainerView.swift,
+				Social/Pages/SocialHome/ChildViews/SocialHomeFeedSkeletonView.swift,
+				Social/Pages/SocialHome/ChildViews/SocialHomePageTabSkeletonView.swift,
 				Social/Pages/SocialHome/ChildViews/SocialHomePageTabView.swift,
 				Social/Pages/UserProfile/AmityBlockedUsersPage.swift,
 				Social/Pages/UserProfile/AmityBlockedUsersPageViewModel.swift,
@@ -598,6 +842,8 @@
 				Social/Pages/UserProfile/AmityUserRelationshipPage.swift,
 				Social/Pages/UserProfile/AmityUserRelationshipPageViewModel.swift,
 				Social/Pages/UserProfile/ChildView/UserRelationshipTabView.swift,
+				Social/Pages/VisitorUsageLimit/AmityVisitorUsageLimitObserver.swift,
+				Social/Pages/VisitorUsageLimit/AmityVisitorUsageLimitPage.swift,
 				Story/Behaviours/AmityCommentTrayComponentBehavior.swift,
 				Story/Behaviours/AmityCreateStoryPageBehaviour.swift,
 				Story/Behaviours/AmityDraftStoryPageBehaviour.swift,
@@ -617,6 +863,11 @@
 				Story/Components/StoryComment/ChildViews/CommentSkeletonView.swift,
 				Story/Components/StoryComment/ChildViews/ReplyCommentView.swift,
 				Story/Components/StoryTab/AmityStoryTabComponent.swift,
+				Story/Components/StoryTab/ChildViews/CommunityFeed/LiveRoomCommunityTargetView.swift,
+				Story/Components/StoryTab/ChildViews/CommunityFeed/StoryCommunityFeedView.swift,
+				Story/Components/StoryTab/ChildViews/GlobalFeed/LiveRoomGlobalTargetView.swift,
+				Story/Components/StoryTab/ChildViews/GlobalFeed/StoryGlobalFeedView.swift,
+				Story/Components/StoryTab/ChildViews/SkeletonStoryTabComponent.swift,
 				Story/Components/StoryTab/ChildViews/StoryCreationView.swift,
 				Story/Components/StoryTab/ChildViews/StoryTargetView.swift,
 				Story/Elements/StoryTab/AmityCreateNewStoryButtonElement.swift,
@@ -624,6 +875,7 @@
 				Story/Elements/ViewStory/AmityProgressBarElement.swift,
 				Story/Models/AmityCommentModel.swift,
 				Story/Models/AmityCommunityModel.swift,
+				Story/Models/AmityStoryCommentCountStore.swift,
 				Story/Models/AmityStoryModel.swift,
 				Story/Models/AmityStoryTargetModel.swift,
 				Story/Pages/AmityStoryTargetSelectionPage.swift,
@@ -646,7 +898,18 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		68E46D852E2FA86E00F01375 /* AmityUIKit4 */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (68E4729D2E2FA87B00F01375 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = AmityUIKit4; sourceTree = "<group>"; };
+		68E46D852E2FA86E00F01375 /* AmityUIKit4 */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				68E4729D2E2FA87B00F01375 /* Exceptions for "AmityUIKit4" folder in "AmityUIKit4" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = AmityUIKit4;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -654,7 +917,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				681CB9742F6D320E004655B5 /* SharedFrameworks in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -692,7 +954,12 @@
 		684AE0FF2B0C5B0200FD7270 /* AmityUIKit4Tests */ = {
 			isa = PBXGroup;
 			children = (
+				68AA10012F00000000000001 /* AmityModuleFlagTests.swift */,
+				68AA10012F00000000000002 /* AmityModuleAvailabilityTests.swift */,
+				68AA10012F00000000000003 /* AmityInternalLinkTests.swift */,
 				684AE1002B0C5B0200FD7270 /* AmityUIKit4Tests.swift */,
+				A830DC07B745B3D14B30D359 /* ChatListRowTimeTests.swift */,
+				C06B5D340F57A7CB300CC920 /* ChannelListSortByConfigTests.swift */,
 			);
 			path = AmityUIKit4Tests;
 			sourceTree = "<group>";
@@ -706,10 +973,8 @@
 				686914912CB7FBBC00D64409 /* MobileVLCKit.xcframework */,
 				6869148D2CB7FB6100D64409 /* AmityVideoPlayerKit.xcframework */,
 				689EE69A2BECC07800927D51 /* AmityUIKit.framework */,
-				684AE1332B0C968F00FD7270 /* AmitySDK.xcframework */,
 				684AE1342B0C968F00FD7270 /* Realm.xcframework */,
 				684AE1352B0C968F00FD7270 /* RealmSwift.xcframework */,
-				684AE10E2B0C5D2000FD7270 /* AmitySDK.xcframework */,
 				684AE10F2B0C5D2000FD7270 /* Realm.xcframework */,
 				684AE1102B0C5D2000FD7270 /* RealmSwift.xcframework */,
 			);
@@ -747,16 +1012,21 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 684AE1052B0C5B0200FD7270 /* Build configuration list for PBXNativeTarget "AmityUIKit4" */;
 			buildPhases = (
+				68BBCC012EA7100000000002 /* Generate BuildInfo.swift */,
 				684AE0EC2B0C5B0200FD7270 /* Headers */,
 				684AE0ED2B0C5B0200FD7270 /* Sources */,
 				684AE0EE2B0C5B0200FD7270 /* Frameworks */,
 				684AE0EF2B0C5B0200FD7270 /* Resources */,
+				68BBCC002EA7100000000001 /* Copy Localization lproj Bundles */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			name = AmityUIKit4;
+			packageProductDependencies = (
+				A5B42B7E9855486EF44A9589 /* SharedFrameworks */,
+			);
 			productName = AmityUIKit4;
 			productReference = 684AE0F12B0C5B0200FD7270 /* AmityUIKit4.framework */;
 			productType = "com.apple.product-type.framework";
@@ -798,14 +1068,18 @@
 				};
 			};
 			buildConfigurationList = 684AE0EB2B0C5B0100FD7270 /* Build configuration list for PBXProject "AmityUIKit4" */;
-			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
+				th,
 			);
 			mainGroup = 684AE0E72B0C5B0100FD7270;
+			packageReferences = (
+				958996D224164C92FA66F662 /* XCLocalSwiftPackageReference "SharedFrameworks" */,
+			);
+			preferredProjectObjectVersion = 56;
 			productRefGroup = 684AE0F22B0C5B0200FD7270 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -833,6 +1107,40 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		68BBCC002EA7100000000001 /* Copy Localization lproj Bundles */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Localization lproj Bundles";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copy non-English lproj bundles into the framework output.\n# Xcode's File System Synchronized Group handles en.lproj automatically,\n# but additional lproj directories need explicit copying.\nLOCALIZATION_DIR=\"${SRCROOT}/AmityUIKit4/Core/Localization\"\nFRAMEWORK_DIR=\"${BUILT_PRODUCTS_DIR}/${PRODUCT_NAME}.framework\"\n\nfor LPROJ in \"${LOCALIZATION_DIR}\"/*.lproj; do\n  LANG=$(basename \"$LPROJ\")\n  if [ \"$LANG\" != \"en.lproj\" ] && [ \"$LANG\" != \"Base.lproj\" ]; then\n    mkdir -p \"${FRAMEWORK_DIR}/${LANG}\"\n    cp -R \"${LPROJ}/\"* \"${FRAMEWORK_DIR}/${LANG}/\"\n    echo \"Copied ${LANG} to framework bundle\"\n  fi\ndone\n";
+		};
+		68BBCC012EA7100000000002 /* Generate BuildInfo.swift */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Generate BuildInfo.swift";
+			outputPaths = (
+				"$(SRCROOT)/AmityUIKit4/Core/Utilities/BuildInfo.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Generates BuildInfo.swift with the UIKit version and the current git commit hash.\nGIT_HASH=$(git -C \"${SRCROOT}\" rev-parse --short HEAD 2>/dev/null)\nif [ -z \"${GIT_HASH}\" ]; then GIT_HASH=\"unknown\"; fi\n\nVERSION=$(/usr/libexec/PlistBuddy -c \"Print CFBundleShortVersionString\" \"${SRCROOT}/../UpstraUIKit/Info.plist\" 2>/dev/null)\nif [ -z \"${VERSION}\" ]; then VERSION=\"unknown\"; fi\n\nOUTPUT_FILE=\"${SRCROOT}/AmityUIKit4/Core/Utilities/BuildInfo.swift\"\nTMP_FILE=$(mktemp)\n\ncat > \"${TMP_FILE}\" << EOF\n// You can safely ignore the content of this file. All content is generated automatically from run script.\nenum BuildInfo {\n    static let version = \"${VERSION}\"\n    static let gitHash = \"${GIT_HASH}\"\n}\nEOF\n\n# Only overwrite when the content changed, so incremental builds do not recompile needlessly.\nif cmp -s \"${TMP_FILE}\" \"${OUTPUT_FILE}\"; then\n    rm -f \"${TMP_FILE}\"\nelse\n    mv \"${TMP_FILE}\" \"${OUTPUT_FILE}\"\n    chmod 644 \"${OUTPUT_FILE}\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		684AE0ED2B0C5B0200FD7270 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -847,7 +1155,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				68AA10012F00000000000011 /* AmityModuleFlagTests.swift in Sources */,
+				68AA10012F00000000000012 /* AmityModuleAvailabilityTests.swift in Sources */,
+				68AA10012F00000000000013 /* AmityInternalLinkTests.swift in Sources */,
 				684AE1012B0C5B0200FD7270 /* AmityUIKit4Tests.swift in Sources */,
+				07FB896FAF0F4635AACD1E12 /* ChatListRowTimeTests.swift in Sources */,
+				7C57F3184E3A0906CC62576B /* ChannelListSortByConfigTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -925,6 +1238,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
+				__DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR = NO;
 			};
 			name = Debug;
 		};
@@ -984,6 +1298,7 @@
 				VALIDATE_PRODUCT = YES;
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
+				__DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR = NO;
 			};
 			name = Release;
 		};
@@ -1131,9 +1446,17 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		958996D224164C92FA66F662 /* XCLocalSwiftPackageReference "SharedFrameworks" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SharedFrameworks;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
-		681CB9732F6D320E004655B5 /* SharedFrameworks */ = {
+		A5B42B7E9855486EF44A9589 /* SharedFrameworks */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 958996D224164C92FA66F662 /* XCLocalSwiftPackageReference "SharedFrameworks" */;
 			productName = SharedFrameworks;
 		};
 /* End XCSwiftPackageProductDependency section */

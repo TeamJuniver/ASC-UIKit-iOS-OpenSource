@@ -18,6 +18,10 @@ public struct AmitySocialHomeTopNavigationComponent: AmityComponentView {
     }
     
     @StateObject private var viewConfig: AmityViewConfigController
+    /// The menu the "+" opens, asked here so the "+" follows its items.
+    @StateObject private var postMenuConfig: AmityViewConfigController
+    /// The menu's per-user inputs, shared with the menu when it opens.
+    @StateObject private var postMenuViewModel = AmityCreatePostMenuViewModel()
     @State private var showPostCreationMenu: Bool = false
     private let selectedTab: AmitySocialHomePageTab
     
@@ -36,11 +40,31 @@ public struct AmitySocialHomeTopNavigationComponent: AmityComponentView {
         self.searchButtonAction = searchButtonAction
         self.notificationButtonAction = notificationButtonAction
         self._viewConfig = StateObject(wrappedValue: AmityViewConfigController(pageId: pageId, componentId: .socialHomePageTopNavigationComponent))
+        self._postMenuConfig = StateObject(wrappedValue: AmityViewConfigController(pageId: pageId, componentId: .createPostMenu))
+    }
+
+    /// Whether the create-content "+" is drawn, given the top navigation's
+    /// view config, the view config of the menu it opens, and the menu's
+    /// per-user inputs.
+    ///
+    /// The "+" belongs to no module (module-availability §10.1, PDT-5867): it
+    /// was Post's, so a network with Events but not Post lost event creation
+    /// from the Event Hub. It is drawn while the customer has not excluded it
+    /// and the menu would show at least one item — the menu's own
+    /// `shownItems`, so the "+" never opens an empty menu.
+    static func showsPostCreationButton(navigation: AmityViewConfigController,
+                                        menu: AmityViewConfigController,
+                                        allowsStoryCreation: Bool,
+                                        canCreateEvent: Bool) -> Bool {
+        !navigation.isHidden(elementId: .postCreationButton)
+            && !AmityCreatePostMenuComponent.shownItems(menu,
+                                                        allowsStoryCreation: allowsStoryCreation,
+                                                        canCreateEvent: canCreateEvent).isEmpty
     }
     
     public var body: some View {
         HStack(spacing: 10) {
-            let headerLabel = viewConfig.forElement(.headerLabel).text ?? ""
+            let headerLabel = viewConfig.forElement(.headerLabel).text ?? AmityLocalizedStringSet.Social.community.localizedString
             Text(headerLabel)
                 .applyTextStyle(.headline(Color(viewConfig.theme.baseColor)))
                 .padding([.top, .bottom], 15.5)
@@ -59,7 +83,7 @@ public struct AmitySocialHomeTopNavigationComponent: AmityComponentView {
                 .overlay(
                     NotificationIndicator()
                         .offset(x: 13, y: -12)
-                        .visibleWhen(viewModel.hasUnseenNotification || viewModel.hasInvitations)
+                        .visibleWhen(viewModel.hasUnseenNotification)
                 )
                 .onAppear {
                     viewModel.observeNotificationStatus()
@@ -73,28 +97,22 @@ public struct AmitySocialHomeTopNavigationComponent: AmityComponentView {
             .isHidden(viewConfig.isHidden(elementId: .globalSearchButton), remove: true)
             
             // Add Button
-            if selectedTab != .explore && !AmityUIKitManagerInternal.shared.isGuestUser {
+            if selectedTab != .explore && !AmityUIKitManagerInternal.shared.isGuestUser
+                && Self.showsPostCreationButton(navigation: viewConfig, menu: postMenuConfig,
+                                                allowsStoryCreation: postMenuViewModel.allowsStoryCreation,
+                                                canCreateEvent: postMenuViewModel.hasCreateEventPermission) {
                 TopNavigationIconButton(elementId: .postCreationButton) {
-                  withoutAnimation {
-                      showPostCreationMenu.toggle()
-                  }
-                  
-//                    if selectedTab == .myCommunities {
-//                        goToCommunitySetupPage()
-//                    } else {
-//                        withoutAnimation {
-//                            showPostCreationMenu.toggle()
-//                        }
-//                    }
+                    withoutAnimation {
+                        showPostCreationMenu.toggle()
+                    }
                 }
                 .fullScreenCover(isPresented: $showPostCreationMenu) {
-                    AmityCreatePostMenuComponent(isPresented: $showPostCreationMenu, pageId: pageId)
+                    AmityCreatePostMenuComponent(isPresented: $showPostCreationMenu, pageId: pageId, viewModel: postMenuViewModel)
                         .background(ClearBackgroundView())
                 }
-                .isHidden(viewConfig.isHidden(elementId: .postCreationButton), remove: true)
             }
         }
-        .padding([.leading, .trailing], 15.5)
+        .padding([.leading, .trailing], 16)
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())
         .updateTheme(with: viewConfig)
     }
@@ -134,20 +152,32 @@ public struct AmitySocialHomeTopNavigationComponent: AmityComponentView {
         }
         
         var body: some View {
+            // Every icon in this row carries an element id and none of them asked,
+            // so switching a module off left its own door standing here. The plus
+            // belongs to no module: it follows the menu it opens, and the row
+            // above only draws it while showsPostCreationButton says so.
+            // An `if` rather than .isHidden(remove:) so the HStack's 10pt spacing
+            // goes with the button — rule 3.
+            if viewConfig.isHidden(elementId: elementId) {
+                EmptyView()
+            } else {
             Button {
                 action()
             } label: {
                 let icon = AmityIcon.getImageResource(named: viewConfig.forElement(elementId).icon ?? "")
                 VStack {
                     Image(icon)
+                        .renderingMode(.template)
+                        .foregroundColor(Color(viewConfig.theme.baseColor))
                         .frame(size: CGSize(width: 21.0, height: 16.0))
                 }
                 .frame(size: CGSize(width: 32.0, height: 32.0))
-                .background(Color(viewConfig.theme.secondaryColor.blend(.shade4)))
+                .background(Color(viewConfig.theme.baseColorShade4))
                 .clipShape(Circle())
                 .accessibilityIdentifier(getAccessibilityID(elementId: elementId))
             }
             .buttonStyle(.plain)
+            }
         }
         
         private func getAccessibilityID(elementId: ElementId) -> String {
@@ -169,13 +199,10 @@ class SocialHomePageNavigationViewModel: ObservableObject {
     private let trayManager = NotificationTrayManager()
     private var timer: Timer?
     private var token: AmityNotificationToken?
-    private let invitationManager = InvitationManager()
-    private var invitaionsToken: AmityNotificationToken?
     
-    let timerInterval: TimeInterval = 60
+    let timerInterval: TimeInterval = 61
     
     @Published var hasUnseenNotification = false
-    @Published var hasInvitations = false
     
     func observeNotificationStatus() {
         if timer == nil {
@@ -183,61 +210,39 @@ class SocialHomePageNavigationViewModel: ObservableObject {
             self.checkNotificationStatus()
             
             // Schedule it
-            let jitter = Double.random(in: 0...1)
-            timer = Timer.scheduledTimer(withTimeInterval: timerInterval + jitter, repeats: true, block: { [weak self] timer in
+            timer = Timer.scheduledTimer(withTimeInterval: timerInterval, repeats: true, block: { [weak self] timer in
                 self?.checkNotificationStatus()
             })
         }
     }
     
     private func checkNotificationStatus() {
-        // Note:
-        // Live Object life cycle is tied to its token. If the token is invalidated or nil before the observer is notified, we will never get notification tray seen info.
-        // So even though the timer triggers every 1 seconds, we wait for the previous observer to be notified
-        // before sending the new request.
-        guard token == nil else { return }
-        
-        let cleanupToken = { [weak self] in
-            self?.token?.invalidate()
-            self?.token = nil
-        }
+        // Replace the previous cycle's observation rather than waiting for it to finish. The token
+        // is kept alive for the whole interval so every emission updates the dot, including the
+        // fresh value that arrives after an initial local one.
+        token?.invalidate()
         
         token = trayManager.getNotificationTraySeenInfo().observe { [weak self] liveObject, error in
             guard let self else { return }
             
-            if let _ = error {
-                cleanupToken()
+            // Seen state is unknown, so surface the dot rather than silently hiding it.
+            if error != nil {
+                self.hasUnseenNotification = true
                 return
             }
             
-            guard let snapshot = liveObject.snapshot else {
-                cleanupToken()
-                return
-            }
+            guard let snapshot = liveObject.snapshot else { return }
             
             self.hasUnseenNotification = !snapshot.isSeen
-
-            cleanupToken()
-        }
-        
-        invitaionsToken = invitationManager.getMyCommunityInvitations().observe { [weak self] collection, _ , error in
-            guard let self else { return }
-            hasInvitations = collection.snapshots.contains { $0.isSeen() == false }
-        }
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            self.invitaionsToken?.invalidate()
-            self.invitaionsToken = nil
         }
     }
     
     func resetNotificationStatus() {
-        // Hacky way to merge invitaion status with notification status
-        hasInvitations = false
-        
         guard hasUnseenNotification else { return }
         
-        // To hide red dot once user opens up notification tray
+        // To hide red dot once user opens up notification tray.
+        // The tray page itself calls markTraySeen on appear, which also covers entry points
+        // that bypass this button, such as a deep link into AmityNotificationTrayPage.
         hasUnseenNotification = false
     }
 }

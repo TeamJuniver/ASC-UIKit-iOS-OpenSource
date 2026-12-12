@@ -12,20 +12,14 @@ struct AmityTextMessageEditPreview: View {
     let message: MessageModel
     let closeAction: DefaultTapAction
     
+    @EnvironmentObject var viewConfig: AmityViewConfigController
+    
     var body: some View {
         
         HStack(spacing: 12) {
             
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Edit Message")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(Color.white)
-                Text(message.text)
-                    .font(.system(size: 13, weight: .regular))
-                    .lineLimit(1)
-                    .foregroundColor(Color(hex: "EBECEF"))
-            }
-            .padding(.leading)
+            Text(AmityLocalizedStringSet.Chat.Bubble.editing.localizedString)
+                .applyTextStyle(.captionBold(Color(viewConfig.theme.baseColor)))
             
             Spacer()
             
@@ -33,17 +27,18 @@ struct AmityTextMessageEditPreview: View {
                 closeAction()
             }, label: {
                 Image(AmityIcon.Chat.closeReply.imageResource)
+                    .frame(width: 24, height: 24)
             })
-            .padding()
         }
+        .padding(EdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 12))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: 62)
-        .background(Color(hex: "292B32")) // Light: F5F5F5
+        .frame(height: 48)
+        .background(Color(viewConfig.theme.baseColorShade4))
     }
 }
 
 #if DEBUG
 #Preview {
-    AmityTextMessageEditPreview(message: .init(id: UUID().uuidString, text: "I want to eat kfc tonight", type: .text, hasReaction: false, parentId: nil), closeAction: { })
+    AmityTextMessageEditPreview(message: .init(id: UUID().uuidString, text: "I want to eat kfc tonight", type: .text, hasReaction: false, parentId: nil), closeAction: { }) // l10n:ok preview mock data
 }
 #endif

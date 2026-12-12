@@ -25,7 +25,7 @@ public struct AmityPollTargetSelectionPage: AmityPageView {
     
     public var body: some View {
         VStack {
-            let navTitle = viewConfig.getConfig(elementId: .title, key: "text", of: String.self) ?? ""
+            let navTitle = viewConfig.getConfig(elementId: .title, key: "text", of: String.self).flatMap { $0.isEmpty ? nil : $0 } ?? AmityLocalizedStringSet.Social.postTo.localizedString
             let closeIcon = viewConfig.getConfig(elementId: .closeButtonElement, key: "image", of: String.self) ?? ""
             AmityPostTargetSelectionPage.HeaderView(title: navTitle, closeIcon: closeIcon) {
                 if let navigationController = host.controller?.navigationController {
@@ -45,7 +45,7 @@ public struct AmityPollTargetSelectionPage: AmityPageView {
             }, contentType: .post)
         }
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())
-        .bottomSheet(isShowing: $showPollSelectionView, height: .contentSize, sheetContent: {
+        .bottomSheet(isShowing: $showPollSelectionView, height: .contentSize, backgroundColor: Color(viewConfig.theme.backgroundColor), sheetContent: {
             PollTypeSelectionView(onNextAction: { pollType in
                 
                 showPollSelectionView = false
@@ -60,6 +60,7 @@ public struct AmityPollTargetSelectionPage: AmityPageView {
                     }
                 }
             })
+            .background(Color(viewConfig.theme.backgroundColor))
             .environmentObject(viewConfig)
         })
         .updateTheme(with: viewConfig)

@@ -41,7 +41,7 @@ public struct AmityMentionUserModel {
     init(user: AmityUser) {
         self.userId = user.userId
         self.displayName = user.displayName ?? AmityLocalizedStringSet.General.anonymous.localizedString
-        self.avatarURL = user.getAvatarInfo()?.fileURL ?? ""
+        self.avatarURL = user.resolvedAvatarURL?.absoluteString ?? ""
         self.isGlobalBan = user.isGlobalBanned
         self.isChannelMention = false
         self.isBrand = user.isBrand
@@ -87,7 +87,7 @@ final public class MentionManager: MentionTextEditorDelegate {
     }
     
     // Default Attributes used for text while typing
-    var typingAttributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 15), .foregroundColor: UIColor(hex: "#ffffff")] {
+    var typingAttributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 15), .foregroundColor: AmityFixedColor.shared.white] {
         didSet {
             mentionEditor.typingAttributes = typingAttributes
         }
@@ -199,9 +199,22 @@ final public class MentionManager: MentionTextEditorDelegate {
         return mentionees
     }
 
+    /// Adjusts existing mention indices when the text content changes externally
+    /// (e.g., a product tag is added/removed, shifting text around mentions).
+    /// Computes the diff between old and new text and updates indices accordingly.
+    func adjustIndicesForTextChange(oldText: String, newText: String) {
+        mentionEditor.adjustIndicesForTextChange(oldText: oldText, newText: newText)
+    }
+
     // Reset everything to state before mention.
     func resetState() {
         mentionEditor.reset()
         mentionProvider.reset()
+    }
+
+    /// Reset only the current search state without clearing existing mentions
+    func resetSearchState() {
+        mentionEditor.resetSearchState()
+        mentionProvider.mentionList = []
     }
 }

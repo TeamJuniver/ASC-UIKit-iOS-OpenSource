@@ -13,6 +13,63 @@ enum EmptyUserFeedViewState {
 
 enum EmptyUserFeedViewType {
     case post, image, video, clip
+    
+    var description: String {
+        switch self {
+        case .post:
+            AmityLocalizedStringSet.Social.communityEmptyFeedNoPosts.localizedString
+        case .image:
+            AmityLocalizedStringSet.Social.communityEmptyFeedNoPhotos.localizedString
+        case .video:
+            AmityLocalizedStringSet.Social.communityEmptyFeedNoVideos.localizedString
+        case .clip:
+            AmityLocalizedStringSet.Social.communityEmptyFeedNoClips.localizedString
+        }
+    }
+
+    var privateFeedTitle: String {
+        switch self {
+        case .post:
+            AmityLocalizedStringSet.Social.privateUserFeed.localizedString
+        case .image:
+            AmityLocalizedStringSet.Social.privateUserImageFeed.localizedString
+        case .video, .clip:
+            AmityLocalizedStringSet.Social.privateUserVideoFeed.localizedString
+        }
+    }
+
+    var privateFeedInfo: String {
+        switch self {
+        case .post:
+            AmityLocalizedStringSet.Social.privateUserFeedInfo.localizedString
+        case .image:
+            AmityLocalizedStringSet.Social.privateUserImageFeedInfo.localizedString
+        case .video, .clip:
+            AmityLocalizedStringSet.Social.privateUserVideoFeedInfo.localizedString
+        }
+    }
+
+    var blockedFeedTitle: String {
+        switch self {
+        case .post:
+            AmityLocalizedStringSet.Social.blockedUserFeed.localizedString
+        case .image:
+            AmityLocalizedStringSet.Social.blockedUserImageFeed.localizedString
+        case .video, .clip:
+            AmityLocalizedStringSet.Social.blockedUserVideoFeed.localizedString
+        }
+    }
+
+    var blockedFeedInfo: String {
+        switch self {
+        case .post:
+            AmityLocalizedStringSet.Social.blockedUserFeedInfo.localizedString
+        case .image:
+            AmityLocalizedStringSet.Social.blockedUserImageFeedInfo.localizedString
+        case .video, .clip:
+            AmityLocalizedStringSet.Social.blockedUserVideoFeedInfo.localizedString
+        }
+    }
 }
 
 struct EmptyUserFeedView: View {
@@ -57,7 +114,7 @@ struct EmptyUserFeedView: View {
         switch feedState {
         case .empty:
             icon = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: emptyFeedId, key: "image", of: String.self) ?? "")
-            title = viewConfig.getConfig(elementId: emptyFeedId, key: "text", of: String.self) ?? ""
+            title = viewConfig.getConfig(elementId: emptyFeedId, key: "text", of: String.self) ?? feedType.description
             description = ""
             
             if feedType == .clip {
@@ -68,12 +125,12 @@ struct EmptyUserFeedView: View {
             
         case .private:
             icon = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: privateFeedId, key: "image", of: String.self) ?? "")
-            title = viewConfig.getConfig(elementId: privateFeedId, key: "text", of: String.self) ?? ""
-            description = viewConfig.getConfig(elementId: privateFeedInfoId, key: "text", of: String.self) ?? ""
+            title = viewConfig.getConfig(elementId: privateFeedId, key: "text", of: String.self) ?? feedType.privateFeedTitle
+            description = viewConfig.getConfig(elementId: privateFeedInfoId, key: "text", of: String.self) ?? feedType.privateFeedInfo
         case .blocked:
             icon = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: blockedFeedId, key: "image", of: String.self) ?? "")
-            title = viewConfig.getConfig(elementId: blockedFeedId, key: "text", of: String.self) ?? ""
-            description = viewConfig.getConfig(elementId: blockedFeedInfoId, key: "text", of: String.self) ?? ""
+            title = viewConfig.getConfig(elementId: blockedFeedId, key: "text", of: String.self) ?? feedType.blockedFeedTitle
+            description = viewConfig.getConfig(elementId: blockedFeedInfoId, key: "text", of: String.self) ?? feedType.blockedFeedInfo
         }
     }
     

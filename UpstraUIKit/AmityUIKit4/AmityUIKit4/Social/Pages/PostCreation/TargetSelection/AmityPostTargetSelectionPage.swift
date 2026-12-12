@@ -31,7 +31,7 @@ public struct AmityPostTargetSelectionPage: AmityPageView {
     public var body: some View {
         VStack {
             let closeButton = viewConfig.getConfig(elementId: .closeButtonElement, key: "image", of: String.self) ?? ""
-            HeaderView(title: viewConfig.getConfig(elementId: .title, key: "text", of: String.self) ?? "", closeIcon: closeButton) {
+            HeaderView(title: viewConfig.getConfig(elementId: .title, key: "text", of: String.self).flatMap { $0.isEmpty ? nil : $0 } ?? AmityLocalizedStringSet.Social.postTo.localizedString, closeIcon: closeButton) {
                 if let navigationController = host.controller?.navigationController {
                     navigationController.dismiss(animated: true)
                 } else {
@@ -67,19 +67,20 @@ public struct AmityPostTargetSelectionPage: AmityPageView {
         
         let onSelection: DefaultTapAction
         
-        private let mytimelineAvatarURL: URL? = URL(string: AmityUIKitManagerInternal.shared.client.user?.snapshot?.getAvatarInfo()?.fileURL ?? "")
+        private let mytimelineAvatarURL: URL? = AmityUIKitManagerInternal.shared.client.user?.snapshot?.resolvedAvatarURL
+        private let mytimelineDisplayName: String = AmityUIKitManagerInternal.shared.client.user?.snapshot?.displayName ?? ""
 
         var body: some View {
             VStack(spacing: 10) {
                 HStack(spacing: 0) {
-                    AsyncImage(placeholder: AmityIcon.defaultCommunityAvatar.getImageResource(), url: mytimelineAvatarURL)
+                    AmityUserProfileImageView(displayName: mytimelineDisplayName, avatarURL: mytimelineAvatarURL)
                         .frame(width: 40, height: 40)
                         .clipShape(Circle())
                         .padding(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 12))
                         .isHidden(viewConfig.isHidden(elementId: .myTimelineAvatar), remove: true)
                         .accessibilityIdentifier(AccessibilityID.Social.PostTargetSelection.myTimelineAvatar)
                         
-                    let myTimelineTitle = viewConfig.getConfig(elementId: .myTimelineText, key: "text", of: String.self) ?? ""
+                    let myTimelineTitle = viewConfig.getConfig(elementId: .myTimelineText, key: "text", of: String.self) ?? AmityLocalizedStringSet.Social.myTimeline.localizedString
                     Text(myTimelineTitle)
                         .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
                         .isHidden(viewConfig.isHidden(elementId: .myTimelineText), remove: true)

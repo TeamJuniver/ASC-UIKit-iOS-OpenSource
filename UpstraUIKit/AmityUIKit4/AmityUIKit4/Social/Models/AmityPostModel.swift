@@ -33,13 +33,16 @@ public class AmityPostModel: Identifiable {
     public var medias: [AmityMedia] = []
     
     /// The post target community
-    public let targetCommunity: AmityCommunity?
+    public var targetCommunity: AmityCommunity?
     
     /// The post metadata
     public let metadata: [String: Any]?
     
     /// The post mentionees
     public let mentionees: [AmityMentionees]?
+    
+    /// Text product tags
+    public let textProductTags: [AmityProductTagModel]?
     
     /// The post target type
     public var postTargetType: AmityPostTargetType {
@@ -93,13 +96,16 @@ public class AmityPostModel: Identifiable {
     
     public let impression: Int
     
+    public var links: [AmityLink] = []
+    
+    public let pinnedProductId: String?
+    
     var commentExpandedIds: Set<String> = []
     
     // MARK: - Internal variables
     
     var dataTypeInternal: DataType = .unknown
     var isModerator: Bool = false
-    var hasModeratorPermission: Bool = false
     let parentPostId: String?
     let latestComments: [AmityCommentModel]
     let postAsModerator: Bool = false
@@ -107,8 +113,13 @@ public class AmityPostModel: Identifiable {
     private(set) var title: String = ""
     private(set) var liveStream: AmityStream?
     private(set) var livestreamState: LivestreamState = .none
+    
+    var room: AmityRoom?
+    var event: AmityEvent?
+    var eventId: String?
+    
     let object: AmityPost
-    private let childrenPosts: [AmityPost]
+    let childrenPosts: [AmityPost]
     
     // Maps fileId to PostId for child post
     private var fileMap = [String: String]()
@@ -128,6 +139,21 @@ public class AmityPostModel: Identifiable {
     // Used only in clip & text post as the moment
     var content: PostContent = .text(value: "")
     
+    /// All product tags (text mentions + media tags), deduplicated by productId, text mentions first
+    var allProductTags: [AmityProductTagModel] {
+        var seen = Set<String>()
+        var result: [AmityProductTagModel] = []
+        for tag in (textProductTags ?? []) {
+            if seen.insert(tag.productId).inserted { result.append(tag) }
+        }
+        for media in medias {
+            for tag in media.produtTags {
+                if seen.insert(tag.productId).inserted { result.append(tag) }
+            }
+        }
+        return result
+    }
+
     // Computed property to get the latest comment that is not flagged or deleted
     var inlineComment: AmityCommentModel? {
         return latestComments.last { comment in
@@ -163,13 +189,17 @@ public class AmityPostModel: Identifiable {
         childrenPosts = post.childrenPosts
         parentPostId = post.parentPostId
         postedUser = Author(
-            avatarURL: post.postedUser?.getAvatarInfo()?.fileURL,
+            avatarURL: post.postedUser?.resolvedAvatarURL?.absoluteString,
             displayName: post.postedUser?.displayName ?? AmityLocalizedStringSet.General.anonymous.localizedString, isGlobalBan: post.postedUser?.isGlobalBanned ?? false, isBrand: post.postedUser?.isBrand ?? false)
         isFromBrand = post.postedUser?.isBrand ?? false
         timestamp = post.createdAt.relativeTime
         postedUserId = post.postedUserId
         sharedCount = Int(post.sharedCount)
         allCommentCount = Int(post.commentsCount)
+        links = post.links
+        pinnedProductId = post.pinnedProductId
+        eventId = post.eventId
+        event = post.getEvent()
         
         // reactions are ordered by the count. if the count is equal, order by alphabet
         // if the count is 1 and the reaction is the same as current user's first reaction, remove it from the list
@@ -203,11 +233,15 @@ public class AmityPostModel: Identifiable {
         data = post.data ?? [:]
         metadata = post.metadata
         mentionees = post.mentionees
+        textProductTags = post.getTextProductTags().compactMap {
+            guard let product = $0.product else { return nil }
+            return AmityProductTagModel(object: product, range: NSRange(location: $0.index, length: $0.length))
+        }
         isEdited = post.isEdited
         analytic = post.analytics
         impression = post.impression
         
-        if let pollInfo = post.getPollInfo() {
+        if let pollInfo = post.childrenPosts.first?.getPollInfo() {
             poll = PollModel(poll: pollInfo)
             text = poll?.question ?? ""
         }
@@ -217,10 +251,6 @@ public class AmityPostModel: Identifiable {
         isTargetOfficialCommunity = post.targetCommunity?.isOfficial ?? false
         if let communityMember = targetCommunity?.membership.getMember(withId: postedUserId) {
             isModerator = communityMember.hasModeratorRole
-        }
-        
-        if let communityMember = targetCommunity?.membership.getMember(withId: AmityUIKitManagerInternal.shared.currentUserId) {
-            hasModeratorPermission = communityMember.hasModeratorRole
         }
         
         if post.targetType == "user" {
@@ -240,7 +270,7 @@ public class AmityPostModel: Identifiable {
         text = data[DataType.text.rawValue] as? String ?? ""
         title = data["title"] as? String ?? ""
         dataTypeInternal = DataType(rawValue: dataType) ?? .unknown
-        
+
         content = .text(value: text)
         
         // Get media data if parent post itself is not text type.
@@ -252,6 +282,17 @@ public class AmityPostModel: Identifiable {
         for childPost in childrenPosts {
             prepareData(childPost)
         }
+
+        // An event post's parent is a `text` post; the event lives in a child post
+        // (dataType "event") and in the parent's `structureType`. The child switch
+        // above already sets `.event` when that child is loaded, but in a live
+        // collection `childrenPosts` can be empty on first emission and resolve
+        // later — while `dataTypeInternal` is computed only once here. `structureType`
+        // is present on the parent immediately, so detect from it to avoid an event
+        // post being stuck as `.text` when it arrives before its child resolves.
+        if structureType == "event" {
+            dataTypeInternal = .event
+        }
     }
     
     private func prepareData(_ post: AmityPost) {
@@ -260,6 +301,12 @@ public class AmityPostModel: Identifiable {
             // Create a media object regardless of whether imageData can be retrieved
             let imageData = post.getImageInfo()
             
+            let mediaProductTags = post.getMediaProductTags()
+            let productTagModels = mediaProductTags.compactMap { tag -> AmityProductTagModel? in
+                guard let product = tag.product else { return nil }
+                return AmityProductTagModel(object: product, range: NSRange(), contentType: .media)
+            }
+
             // If we have image data, use it
             if let imageData = imageData {
                 let state = AmityMediaState.downloadableImage(
@@ -269,6 +316,7 @@ public class AmityPostModel: Identifiable {
                 let media = AmityMedia(state: state, type: .image)
                 media.image = imageData
                 media.parentPostId = post.parentPostId
+                media.produtTags = productTagModels
                 medias.append(media)
                 fileMap[imageData.fileId] = post.postId
             } else {
@@ -276,6 +324,7 @@ public class AmityPostModel: Identifiable {
                 // This ensures the UI can show something (gray placeholder) for the missing image
                 let media = AmityMedia(state: .none, type: .image)
                 media.parentPostId = post.parentPostId
+                media.produtTags = productTagModels
                 medias.append(media)
             }
             
@@ -285,7 +334,13 @@ public class AmityPostModel: Identifiable {
             // Similar approach for video - create media even if data is missing
             let videoData = post.getVideoInfo()
             let thumbnail = post.getVideoThumbnailInfo()
-            
+
+            let videoMediaProductTags = post.getMediaProductTags()
+            let videoProductTagModels = videoMediaProductTags.compactMap { tag -> AmityProductTagModel? in
+                guard let product = tag.product else { return nil }
+                return AmityProductTagModel(object: product, range: NSRange(), contentType: .media)
+            }
+
             if let videoData = videoData {
                 let state = AmityMediaState.downloadableVideo(
                     videoData: videoData,
@@ -294,12 +349,14 @@ public class AmityPostModel: Identifiable {
                 let media = AmityMedia(state: state, type: .video)
                 media.video = videoData
                 media.parentPostId = post.parentPostId
+                media.produtTags = videoProductTagModels
                 medias.append(media)
                 fileMap[videoData.fileId] = post.postId
             } else {
                 // Create placeholder for missing video
                 let media = AmityMedia(state: .none, type: .video)
                 media.parentPostId = post.parentPostId
+                media.produtTags = videoProductTagModels
                 medias.append(media)
             }
             
@@ -314,6 +371,8 @@ public class AmityPostModel: Identifiable {
 //                }
         case "poll":
                 dataTypeInternal = .poll
+        case "event":
+                dataTypeInternal = .event
         case "liveStream":
             if let liveStreamData = post.getLiveStreamInfo() {
                 liveStream = liveStreamData
@@ -336,6 +395,32 @@ public class AmityPostModel: Identifiable {
                     livestreamState = .idle
                 }
             }
+            
+        case "room":
+            if let roomData = post.getRoomInfo() {
+                room = roomData
+                dataTypeInternal = .room
+                
+                if !(roomData.moderation?.terminateLabels.isEmpty ?? true) {
+                    livestreamState = .terminated
+                } else if roomData.status == AmityRoomStatus.ended {
+                    livestreamState = .ended
+                } else if roomData.status == AmityRoomStatus.live || roomData.status == AmityRoomStatus.waitingReconnect {
+                    livestreamState = .live
+                } else if roomData.status == AmityRoomStatus.recorded {
+                    livestreamState = .recorded
+                } else if roomData.status == AmityRoomStatus.error {
+                    livestreamState = .error
+                } else {
+                    livestreamState = .idle
+                }
+                
+                // If stream is deleted but post is still there (due to be bug), show this stream is currently unavailable text.
+                if roomData.isDeleted {
+                    livestreamState = .idle
+                }
+            }
+            
         case "clip":
             
             let isMuted = post.data?["isMuted"] as? Bool ?? false

@@ -36,7 +36,7 @@ extension AmityPostModel {
             self.closedIn = UInt64(poll.closedIn)
             self.voteCount = Int(poll.voteCount)
             self.answers = poll.answers.map { Answer(answer: $0) }
-            self.createdAt = poll.createdAt
+            self.createdAt = poll.createdAt ?? Date()
             self.isOpen = !poll.isClosed || !poll.isVoted
             self.isImagePoll = poll.answers.first?.dataType == "image"
         }
@@ -78,7 +78,7 @@ class PollStatus {
     init(poll: AmityPostModel.PollModel, isInPendingFeed: Bool) {
         self.isInPendingFeed = isInPendingFeed
         if poll.isClosed {
-            statusInfo = AmityLocalizedStringSet.Social.pollStatusEnded.localizedString
+            statusInfo = AmityLocalizedStringSet.Social.eventDetailHeaderStatusEnded.localizedString
         } else {
             let closedInDate = poll.createdAt.addingTimeInterval(Double(poll.closedIn) / 1000)
             computeRemainingTime(closedInDate: closedInDate, isInPendingFeed: isInPendingFeed)
@@ -91,7 +91,7 @@ class PollStatus {
         if closedInDate > currentDate {
             
             if isInPendingFeed {
-                statusInfo = AmityLocalizedStringSet.Social.pollEndsOnLabel.localizedString + " " + Formatters.pollDurationFormatter.string(from: closedInDate)
+                statusInfo = AmityLocalizedStringSet.Social.pollEndsOnLabel.localizedString + " " + Formatters.pollDurationDateString(from: closedInDate)
                 return
             }
             
@@ -120,7 +120,7 @@ class PollStatus {
             }
             
         } else {
-            statusInfo = AmityLocalizedStringSet.Social.pollStatusEnded.localizedString
+            statusInfo = AmityLocalizedStringSet.Social.eventDetailHeaderStatusEnded.localizedString
         }
     }
     
@@ -132,13 +132,13 @@ class PollStatus {
         var info: String {
             switch self {
             case .days(let remainingDays):
-                return "\(remainingDays)" + AmityLocalizedStringSet.Social.pollRemainingDaysLeft.localizedString
-                
+                return AmityLocalizedStringSet.Social.pollRemainingDaysLeft.localized(arguments: "\(remainingDays)")
+
             case .hours(let remainingHours):
-                return "\(remainingHours)" + AmityLocalizedStringSet.Social.pollRemainingHoursLeft.localizedString
-                
+                return AmityLocalizedStringSet.Social.pollRemainingHoursLeft.localized(arguments: "\(remainingHours)")
+
             case .minutes(let remainingMinutes):
-                return "\(remainingMinutes)" + AmityLocalizedStringSet.Social.pollRemainingMinutesLeft.localizedString
+                return AmityLocalizedStringSet.Social.pollRemainingMinutesLeft.localized(arguments: "\(remainingMinutes)")
             }
         }
     }

@@ -15,19 +15,13 @@ struct AmityContentReportPage: View {
     @EnvironmentObject var viewConfig: AmityViewConfigController
     
     @StateObject private var viewModel: AmityContentReportPageViewModel
-    @State private var reasons: [AmityContentFlagReason] = [
-        .communityGuidelines,
-        .harassmentOrBullying,
-        .selfHarmOrSuicide,
-        .violenceOrThreateningContent,
-        .sellingRestrictedItems,
-        .sexualContentOrNudity,
-        .spamOrScams,
-        .falseInformation
-    ]
+    /// Read from the SDK each time the page renders, in the SDK's order, without Others (its own row).
+    private var reasons: [AmityContentFlagReasonType] {
+        AmityContentFlagReasonType.allCases.filter { $0 != .others }
+    }
         
-    init(type: ContentReportType) {
-        self._viewModel = StateObject(wrappedValue: AmityContentReportPageViewModel(type: type))
+    init(type: ContentReportType, bottomBarHeight: CGFloat? = nil) {
+        self._viewModel = StateObject(wrappedValue: AmityContentReportPageViewModel(type: type, bottomBarHeight: bottomBarHeight))
     }
     
     var body: some View {
@@ -68,8 +62,8 @@ struct AmityContentReportPage: View {
                                 .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade1)))
                                 .padding(.vertical, 12)
                             
-                            ForEach(reasons, id: \.description) { item in
-                                OptionButton(title: item.description, isSelected: viewModel.selectedReason?.isEqual(item: item) ?? false) {
+                            ForEach(reasons, id: \.key) { item in
+                                OptionButton(title: AmityStringProvider.social.resolveReportReasonLabel(item), isSelected: viewModel.selectedReason == item) {
                                     viewModel.selectedReason = item
                                 }
                             }
@@ -81,8 +75,7 @@ struct AmityContentReportPage: View {
                                 self.host.controller?.navigationController?.pushViewController(vc, animated: true)
                             }, label: {
                                 HStack {
-                                    let otherReason = AmityContentFlagReason.others("")
-                                    Text(otherReason.description)
+                                    Text(AmityLocalizedStringSet.Social.reportReasonOthersPageTitle.localizedString)
                                         .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
                                     
                                     Spacer()
@@ -114,13 +107,13 @@ struct AmityContentReportPage: View {
                             if viewModel.submissionState == .success {
                                 self.host.controller?.dismiss(animated: true)
                                 
-                                let toastMessage = AmityLocalizedStringSet.Social.reportReasonSuccessToastMessage.localized(arguments: viewModel.type.description.capitalized)
-                                Toast.showToast(style: .success, message: toastMessage)
+                                let toastMessage = AmityLocalizedStringSet.Social.reportReasonSuccessToastMessage.localized(arguments: viewModel.type.description)
+                                viewModel.showResultToast(style: .success, message: toastMessage)
                             }
                         }
                         
                     }
-                    .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig, isDisabled: viewModel.selectedReason == nil))
+                    .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig, backgroundColor: viewConfig.theme.primaryColor))
                     .disabled(viewModel.selectedReason == nil || viewModel.submissionState == .submitting)
                     .padding(16)
                 }
@@ -132,12 +125,5 @@ struct AmityContentReportPage: View {
             }
         }
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())
-    }
-}
-
-extension AmityContentFlagReason {
-    
-    func isEqual(item: AmityContentFlagReason) -> Bool {
-        return self.description == item.description
     }
 }

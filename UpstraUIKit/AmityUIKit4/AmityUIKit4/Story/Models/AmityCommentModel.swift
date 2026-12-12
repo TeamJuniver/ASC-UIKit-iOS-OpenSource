@@ -40,6 +40,7 @@ public struct AmityCommentModel: Identifiable, Equatable  {
     let syncState: AmitySyncState
     var communityId: String?
     let flagCount: Int
+    public var links: [AmityLink] = []
     
     // Due to AmityChat 4.0.0 requires comment object for editing and deleting
     // So, this is a workaroud for passing the original object.
@@ -64,12 +65,12 @@ public struct AmityCommentModel: Identifiable, Equatable  {
         commentId = comment.commentId
         displayName = comment.user?.displayName ?? AmityLocalizedStringSet.General.anonymous.localizedString
         isAuthorBrand = comment.user?.isBrand ?? false
-        avatarURL = comment.user?.getAvatarInfo()?.fileURL ?? ""
+        avatarURL = comment.user?.resolvedAvatarURL?.absoluteString ?? ""
         text = comment.data?["text"] as? String ?? ""
         isDeleted = comment.isDeleted
         isEdited = comment.isEdited
-        createdAt = comment.createdAt
-        updatedAt = comment.updatedAt
+        createdAt = comment.createdAt ?? Date()
+        updatedAt = comment.updatedAt ?? Date()
         childrenNumber = comment.childrenNumber
         parentId = comment.parentId
         userId = comment.userId
@@ -91,6 +92,7 @@ public struct AmityCommentModel: Identifiable, Equatable  {
         
         syncState = comment.syncState
         flagCount = comment.flagCount
+        links = comment.links
         
         // reactions are ordered by the count. if the count is equal, order by alphabet
         // if the count is 1 and the reaction is the same as current user's first reaction, remove it from the list

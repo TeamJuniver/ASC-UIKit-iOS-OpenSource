@@ -23,10 +23,17 @@ public enum AmityPostComposerMode {
 }
 
 public enum AmityPostComposerOptions {
-    case editOptions(mode: AmityPostComposerMode = .edit, post: AmityPostModel)
-    case createOptions(
-        mode: AmityPostComposerMode = .create, targetId: String?, targetType: AmityPostTargetType,
-        community: AmityCommunityModel?)
+    case editOptions(mode: AmityPostComposerMode = .edit,
+                     post: AmityPostModel)
+    case createOptions(mode: AmityPostComposerMode = .create,
+                       targetId: String?,
+                       targetType: AmityPostTargetType,
+                       community: AmityCommunityModel?,
+                       event: AmityEvent? = nil)
+    /// Creates an event post (`dataType: "event"`) referencing `event`, prefilled from it.
+    case createEventPostOptions(event: AmityEvent,
+                                targetId: String?,
+                                targetType: AmityPostTargetType)
 }
 
 public struct AmityPostComposerPage: AmityPageView {
@@ -37,7 +44,7 @@ public struct AmityPostComposerPage: AmityPageView {
     }
     
     @State private var mediaAttatchmentComponentYOffset: CGFloat = 0.0
-    @State private var showSmallComponent: Bool = false
+    @State private var showSmallComponent: Bool = true
     @StateObject private var viewConfig: AmityViewConfigController
     @StateObject private var viewModel: AmityPostComposerViewModel
     @StateObject private var textEditorViewModel: AmityTextEditorViewModel
@@ -46,9 +53,11 @@ public struct AmityPostComposerPage: AmityPageView {
     @State private var failedToastAlphaValue = 0.0
     @State private var showDismissAlert: Bool = false
     @State private var isLoading: Bool = false
+    @State private var didConfirmReview: Bool = false
     @State private var areAttachmentsReady: Bool = true
-    @State private var keyboardHeight: CGFloat = 0
+    @State private var keyboardHeight: CGFloat = .zero
     private let options: AmityPostComposerOptions
+    private let clipCaptionMaxCount = 2200
     // Track original media file IDs for comparison when post is updated
     @State private var originalMediaFileIds: [String] = []
     
@@ -56,7 +65,7 @@ public struct AmityPostComposerPage: AmityPageView {
         .localizedString
     
     private var loadingToastMessage: String {
-        viewModel.isInCreateMode ? "Posting..." : "Updating..."
+        viewModel.isInCreateMode ? AmityLocalizedStringSet.Social.pollCreatePostingToast.localizedString : AmityLocalizedStringSet.Social.postComposerLoadingUpdating.localizedString
     }
     
     var clipURL: URL? {
@@ -75,11 +84,14 @@ public struct AmityPostComposerPage: AmityPageView {
     }
     
     var placeholderText: String {
+        if viewModel.isEventPost {
+            return AmityLocalizedStringSet.Social.eventPostComposerBodyPlaceholder.localizedString
+        }
         switch viewModel.mode {
         case .createClip:
-            return "What's going on? (optional)"
+            return AmityLocalizedStringSet.Social.postComposerBodyClipPlaceholder.localizedString
         default:
-            return "What's on your mind?"
+            return AmityLocalizedStringSet.Social.postComposerBodyPlaceholder.localizedString
         }
     }
     
@@ -91,9 +103,10 @@ public struct AmityPostComposerPage: AmityPageView {
                 wrappedValue: AmityPostComposerViewModel(
                     targetId: post.targetId, targetType: AmityPostTargetType.community, post: post, mode: mode))
             
-            self._textEditorViewModel = StateObject(
-                wrappedValue: AmityTextEditorViewModel(
-                    mentionManager: MentionManager(withType: .post(communityId: post.targetId))))
+            let textEditorVM = AmityTextEditorViewModel(
+                mentionManager: MentionManager(withType: .post(communityId: post.targetId)))
+            textEditorVM.productTagManager.productTags = post.textProductTags ?? []
+            self._textEditorViewModel = StateObject(wrappedValue: textEditorVM)
             self._mediaAttatchmentViewModel = StateObject(
                 wrappedValue: AmityMediaAttachmentViewModel(medias: post.medias, isPostEditing: true))
             self._viewConfig = StateObject(
@@ -112,10 +125,22 @@ public struct AmityPostComposerPage: AmityPageView {
                 return nil
             })
             
-        case .createOptions(let mode, let targetId, let targetType, let community):
+        case .createOptions(let mode, let targetId, let targetType, let community, let event):
             self._viewModel = StateObject(
                 wrappedValue: AmityPostComposerViewModel(
-                    targetId: targetId, targetType: targetType, community: community, mode: mode))
+                    targetId: targetId, targetType: targetType, community: community, mode: mode, event: event))
+            self._textEditorViewModel = StateObject(
+                wrappedValue: AmityTextEditorViewModel(
+                    mentionManager: MentionManager(withType: .post(communityId: targetId))))
+            self._mediaAttatchmentViewModel = StateObject(
+                wrappedValue: AmityMediaAttachmentViewModel(medias: [], isPostEditing: false))
+            self._viewConfig = StateObject(
+                wrappedValue: AmityViewConfigController(pageId: .postComposerPage))
+
+        case .createEventPostOptions(let event, let targetId, let targetType):
+            self._viewModel = StateObject(
+                wrappedValue: AmityPostComposerViewModel(
+                    targetId: targetId, targetType: targetType, community: nil, mode: .create, event: event, isEventPost: true))
             self._textEditorViewModel = StateObject(
                 wrappedValue: AmityTextEditorViewModel(
                     mentionManager: MentionManager(withType: .post(communityId: targetId))))
@@ -130,35 +155,18 @@ public struct AmityPostComposerPage: AmityPageView {
     
     public var body: some View {
         ZStack(alignment: .bottom) {
-            VStack {
+            VStack{
                 navigationBarView
                 
-                ScrollViewReader { scrollProxy in
-                    ScrollView {
-                        
-                        if viewModel.isInClipComposerMode, let clipURL {
-                            ZStack {
-                                VideoPlayer(url: clipURL, play: $playClipVideo)
-                                    .mute(true)
-                                    .contentMode(.scaleAspectFill)
-                                    .onAppear {
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                            playClipVideo = false
-                                        }
-                                    }
-                                    .frame(width: 80, height: 142)
-                                    .background(Color(viewConfig.defaultLightTheme.secondaryColor))
-                                    .cornerRadius(4, corners: .allCorners)
-                                
-                                Image(AmityIcon.videoControlIcon.getImageResource())
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                                    .frame(width: 24, height: 24)
-                            }
-                        }
-                        
+                ScrollView {
+                  VStack(alignment: .leading, spacing: 0) {
+
+                    clipPreview
+
+                    // Clip composer has no title field — caption only.
+                    if !viewModel.isInClipComposerMode {
                         ExpandableTextEditorView(isTextEditorFocused: .constant(false), input: $viewModel.postTitle)
-                            .placeholder("Title (Optional)")
+                            .placeholder(AmityLocalizedStringSet.Social.postComposerTitlePlaceholder.localizedString)
                             .font(AmityTextStyle.titleBold(.clear).getFont())
                             .placeholderColor(Color(viewConfig.theme.baseColorShade2))
                             .textColor(Color(viewConfig.theme.baseColor))
@@ -166,50 +174,143 @@ public struct AmityPostComposerPage: AmityPageView {
                             .maxCharCount(viewModel.postTitleMaxCount)
                             .disableNewlines(true)
                             .padding(.horizontal, 4)
+                    }
+                    
+                    AmityMessageTextEditorView(
+                        textEditorViewModel,
+                        text: $viewModel.postText,
+                        mentionData: $viewModel.mentionData,
+                        mentionedUsers: $viewModel.mentionedUsers,
+                        links: $viewModel.links,
+                        textViewHeight: getTextEditorHeight(for: viewModel.postText)
                         
-                        AmityMessageTextEditorView(
-                            textEditorViewModel,
-                            text: $viewModel.postText,
-                            mentionData: $viewModel.mentionData,
-                            mentionedUsers: $viewModel.mentionedUsers,
-                            textViewHeight: getTextEditorHeight(for: viewModel.postText)
-                        )
-                        .placeholder(viewModel.postText.isEmpty ? placeholderText : "")
-                        .maxExpandableHeight(99999)
-                        .scrollEnabled(false)
-                        .enableHashtagHighlighting(true)
-                        .maxHashtagCount(30)
-                        .padding(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-                        .onChange(of: viewModel.postText) { _ in
-                            guard textEditorViewModel.textView.isFirstResponder,
-                                  keyboardHeight > 0 else { return }
-                            scrollToCursorIfNeeded(scrollProxy: scrollProxy, kbHeight: keyboardHeight)
-                        }
-                        .onChange(of: textEditorViewModel.reachHashtagLimit) { reached in
-                            if reached {
-                                let alert = UIAlertController(title: "Hashtag limit reached", message: "You can only add hashtag up to 30 hashtags per post.", preferredStyle: .alert)
-                                let action = UIAlertAction(title: "OK", style: .cancel)
-                                alert.addAction(action)
-                                host.controller?.present(alert, animated: true)
-                            }
-                        }
-                        .ignoresSafeArea(.keyboard)
-                        
-                        Color.clear.id("TextEditorBottom")
-
-                        if !viewModel.isInClipComposerMode {
-                            PostCreationMediaAttachmentPreviewView(viewModel: mediaAttatchmentViewModel)
-                                .contentShape(Rectangle())
-                                .padding(.bottom, 60)
-                        }
-                    }.onReceive(keyboardPublisher) { keyboardEvent in
+                    )
+                    .placeholder(viewModel.postText.isEmpty ? placeholderText : "")
+                    .maxExpandableHeight(99999)
+                    .enableHashtagHighlighting(true)
+                    .enableLinkHighlight(true)
+                    .scrollEnabled(false)
+                    .maxHashtagCount(30)
+                    .enableProductMention(viewModel.isProductCatalogueEnabled && !viewModel.isEventPost)
+                    .calculateSuggestionViewHeight(false)
+                    .characterLimit(viewModel.isInClipComposerMode ? clipCaptionMaxCount : 0)
+                    .padding(EdgeInsets(top: 8, leading: 16, bottom: 16, trailing: 16))
+                    .onChange(of: viewModel.postText) { _ in
+                        guard textEditorViewModel.textView.isFirstResponder,
+                              keyboardHeight > 0 else { return }
+                        scrollToCursorIfNeeded(kbHeight: keyboardHeight)
+                    }
+                    .onReceive(keyboardPublisher) { keyboardEvent in
                         keyboardHeight = keyboardEvent.height
                         if keyboardEvent.isAppeared && textEditorViewModel.textView.isFirstResponder {
-                            scrollToCursorIfNeeded(scrollProxy: scrollProxy, kbHeight: keyboardEvent.height)
+                            scrollToCursorIfNeeded(kbHeight: keyboardEvent.height)
                         }
                     }
+                    .onChange(of: textEditorViewModel.reachProductTagLimit) { reached in
+                        if reached {
+                            let alert = UIAlertController(
+                                title: AmityLocalizedStringSet.Social.productTagLimitTitle.localizedString,
+                                message: AmityLocalizedStringSet.Social.productTagLimitMessage.localizedString,
+                                preferredStyle: .alert
+                            )
+                            alert.addAction(UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel))
+                            host.controller?.present(alert, animated: true)
+                            textEditorViewModel.reachProductTagLimit = false
+                        }
+                    }
+                    .onChange(of: textEditorViewModel.reachHashtagLimit) { reached in
+                        if reached {
+                            let alert = UIAlertController(title: AmityLocalizedStringSet.Social.postComposerHashtagLimitAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.postComposerHashtagLimitAlertMessage.localized(arguments: 30), preferredStyle: .alert)
+                            let action = UIAlertAction(title: "OK", style: .cancel)
+                            alert.addAction(action)
+                            host.controller?.present(alert, animated: true)
+                        }
+                    }
+                    .onChange(of: textEditorViewModel.reachMentionLimit) { reached in
+                        if reached {
+                            let alert = UIAlertController(
+                                title: AmityLocalizedStringSet.Social.reachMentionLimitTitle.localizedString,
+                                message: AmityLocalizedStringSet.Social.reachMentionLimitMessage.localizedString,
+                                preferredStyle: .alert
+                            )
+                            alert.addAction(UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel))
+                            host.controller?.present(alert, animated: true)
+                            textEditorViewModel.reachMentionLimit = false
+                        }
+                    }
+                    
+                    if let link = viewModel.previewedLink, !viewModel.didRemoveLinkPreview, mediaAttatchmentViewModel.medias.isEmpty {
+                        PreviewLinkView(viewModel: self.viewModel.previewLinkViewModel)
+                            .overlay(
+                                VStack {
+                                    HStack {
+                                        Spacer()
+                                        Button(action: {
+                                            viewModel.previewedLink = nil
+                                            viewModel.didRemoveLinkPreview = true
+                                        }) {
+                                            Image(AmityIcon.closeIcon.imageResource)
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(width: 24, height: 24)
+                                                .padding(4)
+                                                .background(Color.black.opacity(0.5))
+                                                .clipShape(Circle())
+                                        }
+                                        .offset(x: 10, y: -10)
+                                    }
+                                    
+                                    Spacer()
+                                }
+                            )
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 16)
+                    }
+
+                    if !viewModel.isInClipComposerMode && !viewModel.isEventPost {
+                        PostCreationMediaAttachmentPreviewView(postComposerViewModel: viewModel, viewModel: mediaAttatchmentViewModel)
+                            .contentShape(Rectangle())
+                            .padding(.bottom, 60)
+                    }
+
+                    // Event post: the event card is the post's payload — preview it here.
+                    if viewModel.isEventPost {
+                        Group {
+                            if let event = viewModel.event {
+                                PostContentEventView(event: event)
+                            } else if let post = viewModel.post {
+                                PostContentEventView(post: post)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                  }
+                  .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                
+                .onChange(of: mediaAttatchmentViewModel.medias) { medias in
+                    if !medias.isEmpty && !viewModel.didRemoveLinkPreview {
+                        viewModel.didRemoveLinkPreview = true
+                        viewModel.previewedLink = nil
+                    }
+                    viewModel.updateProductTags(medias: medias)
+                }
+                .onChange(of: textEditorViewModel.productTags) { productTags in
+                    viewModel.textProductTags = productTags
+                    viewModel.updateProductTags(medias: mediaAttatchmentViewModel.medias)
+                }
+                .onChange(of: viewModel.productTags) { productTags in
+                    textEditorViewModel.suggestionViewModel.taggedProductIds = Set(productTags.map { $0.productId })
+                }
+                .onAppear {
+                    textEditorViewModel.textView.accessibilityIdentifier = AccessibilityID.Social.PostComposer.textField
+                    // Set up product tag limit check closure
+                    textEditorViewModel.canAddProductTag = { [weak viewModel] in
+                        viewModel?.canAddMoreProductTags ?? false
+                    }
+                    // Initialize tagged product IDs for suggestion view
+                    textEditorViewModel.suggestionViewModel.taggedProductIds = Set(viewModel.productTags.map { $0.productId })
+                }
+
                 Spacer()
             }
             
@@ -226,91 +327,187 @@ public struct AmityPostComposerPage: AmityPageView {
                     .isHidden(failedToastAlphaValue == 0)
                 
                 // Mention List View
-                AmityMentionUserListView(
-                    mentionedUsers: $viewModel.mentionedUsers,
-                    selection: { selectedMention in
-                        // Ask view model to handle this selection
-                        textEditorViewModel.selectMentionUser(user: selectedMention)
-                        
-                        // Update attributed Input
-                        viewModel.postText = textEditorViewModel.textView.text
-                        
-                        viewModel.mentionData.mentionee = textEditorViewModel.mentionManager
-                            .getMentionees()
-                        viewModel.mentionData.metadata = textEditorViewModel.mentionManager
-                            .getMetadata()
-                        
-                    },
-                    paginate: {
-                        textEditorViewModel.loadMoreMentions()
-                    }
-                )
-                .background(Color(viewConfig.theme.backgroundColor))
-                .isHidden(viewModel.mentionedUsers.count == 0, remove: true)
+//                AmityMentionUserListView(
+//                    mentionedUsers: $viewModel.mentionedUsers,
+//                    selection: { selectedMention in
+//                        // Ask view model to handle this selection
+//                        textEditorViewModel.selectMentionUser(user: selectedMention)
+//                        
+//                        // Update attributed Input
+//                        viewModel.postText = textEditorViewModel.textView.text
+//                        
+//                        viewModel.mentionData.mentionee = textEditorViewModel.mentionManager
+//                            .getMentionees()
+//                        viewModel.mentionData.metadata = textEditorViewModel.mentionManager
+//                            .getMetadata()
+//                        
+//                    },
+//                    paginate: {
+//                        textEditorViewModel.loadMoreMentions()
+//                    }
+//                )
+//                .background(Color(viewConfig.theme.backgroundColor))
+//                .isHidden(viewModel.mentionedUsers.count == 0, remove: true)
                 
                 // Media Attatchment View
               if viewModel.isModerator {
                 VStack(spacing: 5) {
-                  BottomSheetDragIndicator()
-                    .foregroundColor(Color(viewConfig.theme.baseColorShade3))
-                  
-                  if showSmallComponent {
-                    AmityMediaAttachmentComponent(
-                      viewModel: mediaAttatchmentViewModel, pageId: id)
-                  } else {
-                    AmityDetailedMediaAttachmentComponent(
-                      viewModel: mediaAttatchmentViewModel, pageId: id)
-                  }
+                    BottomSheetDragIndicator()
+                        .foregroundColor(Color(viewConfig.theme.baseColorShade3))
+
+                    if showSmallComponent {
+                        AmityMediaAttachmentComponent(
+                            viewModel: mediaAttatchmentViewModel,
+                            pageId: id,
+                            onProductTagTap: { presentProductTagList() })
+                    } else {
+                        AmityDetailedMediaAttachmentComponent(
+                            viewModel: mediaAttatchmentViewModel,
+                            pageId: id,
+                            onProductTagTap: { presentProductTagList() })
+                    }
                 }
                 .onReceive(keyboardPublisher) { keyboardEvent in
-                  withAnimation(.bouncy(duration: 0.15)) {
-                    if (keyboardEvent.isAppeared) {
-                      showSmallComponent = true
+                    withAnimation(.bouncy(duration: 0.15)) {
+                        if (keyboardEvent.isAppeared) {
+                            showSmallComponent = true
+                        }
                     }
-                  }
                 }
                 .background(Color(viewConfig.theme.backgroundColor))
                 .clipShape(RoundedCorner(radius: 20, corners: [.topLeft, .topRight]))
                 .shadow(color: Color(.sRGBLinear, white: 0, opacity: 0.1), radius: 0.5, y: -2)
                 .offset(y: mediaAttatchmentComponentYOffset)
                 .gesture(
-                  DragGesture()
-                    .onChanged { gesture in
-                      withAnimation(.bouncy(duration: 0.15)) {
-                        /// Detail Component is shown at first.
-                        /// Drag down - change offset of detail component
-                        /// Drag up - change small to detail component
-                        if showSmallComponent {
-                          mediaAttatchmentComponentYOffset =
-                          gesture.translation.height < 0 ? -5 : 0
-                        } else {
-                          mediaAttatchmentComponentYOffset =
-                          gesture.translation.height > 0
-                          ? gesture.translation.height : 0
+                    DragGesture()
+                        .onChanged { gesture in
+                            withAnimation(.bouncy(duration: 0.15)) {
+                                /// Detail Component is shown at first.
+                                /// Drag down - change offset of detail component
+                                /// Drag up - change small to detail component
+                                if showSmallComponent {
+                                    mediaAttatchmentComponentYOffset =
+                                    gesture.translation.height < 0 ? -5 : 0
+                                } else {
+                                    mediaAttatchmentComponentYOffset =
+                                    gesture.translation.height > 0
+                                    ? gesture.translation.height : 0
+                                }
+                            }
                         }
-                      }
-                    }
-                    .onEnded { gesture in
-                      withAnimation(.bouncy(duration: 0.15)) {
-                        if mediaAttatchmentComponentYOffset > 100
-                            || mediaAttatchmentComponentYOffset < 0
-                        {
-                          showSmallComponent.toggle()
-                          mediaAttatchmentComponentYOffset = 0
-                        } else {
-                          mediaAttatchmentComponentYOffset = 0
+                        .onEnded { gesture in
+                            withAnimation(.bouncy(duration: 0.15)) {
+                                if mediaAttatchmentComponentYOffset > 100
+                                    || mediaAttatchmentComponentYOffset < 0
+                                {
+                                    showSmallComponent.toggle()
+                                    mediaAttatchmentComponentYOffset = 0
+                                } else {
+                                    mediaAttatchmentComponentYOffset = 0
+                                }
+                                
+                                hideKeyboard()
+                            }
                         }
-                        
-                        hideKeyboard()
-                      }
-                    }
                 )
-                .isHidden(viewModel.isInClipComposerMode)
+                .isHidden(viewModel.isInClipComposerMode || viewModel.isEventPost)
               }
             }
         }
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())
         .updateTheme(with: viewConfig)
+    }
+    
+    @ViewBuilder
+    var clipPreview: some View {
+        if viewModel.isInClipComposerMode, let clipURL {
+            ZStack {
+                VideoPlayer(url: clipURL, play: $playClipVideo)
+                    .mute(true)
+                    .contentMode(.scaleAspectFill)
+                    .onAppear {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                            playClipVideo = false
+                        }
+                    }
+                    .frame(width: 80, height: 142)
+                    .background(Color(viewConfig.defaultLightTheme.secondaryColor))
+                    .cornerRadius(4, corners: .allCorners)
+
+                Image(AmityIcon.videoControlIcon.getImageResource())
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 24, height: 24)
+            }
+            // The enclosing VStack is leading-aligned for the event card; the clip
+            // thumbnail centers itself.
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private func presentProductTagList() {
+        let component = AmityProductTagListComponent(pageId: .postComposerPage,
+                                                     productTags: viewModel.productTags,
+                                                     sourceId: "") // No postId yet during composition
+        let vc = AmitySwiftUIHostingController(rootView: component)
+        host.controller?.present(vc, animated: true)
+    }
+
+    @ViewBuilder
+    private var navigationBarView: some View {
+        let editPageTitle = viewConfig.forElement(.editPostTitle).text ?? AmityLocalizedStringSet.Social.editPost.localizedString
+        AmityNavigationBar(title: viewModel.isInCreateMode ? viewModel.displayName : editPageTitle) {
+            if viewModel.isInClipComposerMode {
+                AmityNavigationBar.BackButton {
+                    dismissComposer()
+                }
+            } else {
+                let closeIcon = viewConfig.forElement(.closeButtonElement).image ?? ""
+                Image(AmityIcon.getImageResource(named: closeIcon))
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundColor(Color(viewConfig.theme.baseColor))
+                    .frame(width: 24, height: 24)
+                    .padding(.leading, 8)
+                    .onTapGesture {
+                        dismissComposer()
+                    }
+            }
+        } trailing: {
+            let createPostButtonTitle = viewConfig.forElement(.createNewPostButton).text ?? AmityLocalizedStringSet.General.post.localizedString
+            let editPostButtonTitle = viewConfig.forElement(.editPostButton).text ?? AmityLocalizedStringSet.Social.saveButton.localizedString
+            
+            let hasContent = !viewModel.postText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !mediaAttatchmentViewModel.medias.isEmpty || viewModel.isInClipComposerMode || viewModel.isEventPost
+            let canCreatePost = hasContent && !isLoading && mediaAttatchmentViewModel.areAttachmentsReady
+            
+            let hasChanges = viewModel.hasPostChanges(currentTitle: viewModel.postTitle, currentText: viewModel.postText, currentMedias: mediaAttatchmentViewModel.medias)
+            let canEditPost = hasContent && hasChanges && !isLoading && mediaAttatchmentViewModel.areAttachmentsReady
+            
+            let createButtonColor = Color(viewConfig.theme.primaryColor.withAlphaComponent(canCreatePost ? 1.0 : 0.3))
+            let editButtonColor = Color(viewConfig.theme.primaryColor.withAlphaComponent(canEditPost ? 1.0 : 0.3))
+                        
+            Button(viewModel.isInCreateMode ? createPostButtonTitle : editPostButtonTitle) {
+                processPost()
+            }
+            .lineLimit(1)
+            .frame(minWidth: 40)
+            .foregroundColor(viewModel.isInCreateMode ? createButtonColor : editButtonColor)
+            .disabled(viewModel.isInCreateMode ? !canCreatePost : !canEditPost)
+            .accessibilityIdentifier(viewModel.isInCreateMode ? AccessibilityID.Social.PostComposer.createNewPostButton : AccessibilityID.Social.PostComposer.editPostButton)
+        }
+        .alert(isPresented: $showDismissAlert) {
+            Alert(title: Text(AmityLocalizedStringSet.Social.postDiscardAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Social.postDiscardAlertMessage.localizedString), primaryButton: .cancel(Text(AmityLocalizedStringSet.Social.keepEditing.localizedString)), secondaryButton: .destructive(Text(AmityLocalizedStringSet.Social.discard.localizedString), action: {
+                
+                switch viewModel.mode {
+                case .createClip:
+                    host.controller?.navigationController?.popViewController(animated: true)
+                default:
+                    host.controller?.navigationController?.dismiss(animated: true)
+                }
+            }))
+        }
     }
     
     func dismissComposer() {
@@ -330,82 +527,39 @@ public struct AmityPostComposerPage: AmityPageView {
         }
     }
     
-    @ViewBuilder
-    private var navigationBarView: some View {
-        let editPageTitle = viewConfig.forElement(.editPostTitle).text ?? "Edit Post"
-        AmityNavigationBar(title: viewModel.isInCreateMode ? viewModel.displayName : editPageTitle) {
-            if viewModel.isInClipComposerMode {
-                AmityNavigationBar.BackButton {
-                    dismissComposer()
-                }
-            } else {
-                let closeIcon = viewConfig.forElement(.closeButtonElement).image ?? ""
-                Image(AmityIcon.getImageResource(named: closeIcon))
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundColor(Color(viewConfig.theme.baseColor))
-                    .frame(width: 24, height: 24)
-                    .onTapGesture {
-                        dismissComposer()
-                    }
-            }
-        } trailing: {
-            let createPostButtonTitle = viewConfig.forElement(.createNewPostButton).text ?? "Post"
-            let editPostButtonTitle = viewConfig.forElement(.editPostButton).text ?? "Save"
-            
-            let hasContent = !viewModel.postText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !mediaAttatchmentViewModel.medias.isEmpty || viewModel.isInClipComposerMode
-            let canCreatePost = hasContent && !isLoading && mediaAttatchmentViewModel.areAttachmentsReady
-            
-            let hasChanges = viewModel.hasPostChanges(currentTitle: viewModel.postTitle, currentText: viewModel.postText, currentMedias: mediaAttatchmentViewModel.medias)
-            let canEditPost = hasContent && hasChanges && !isLoading && mediaAttatchmentViewModel.areAttachmentsReady
-            
-            let createButtonColor = canCreatePost ? Color(viewConfig.theme.primaryColor) : Color(viewConfig.theme.primaryColor.blend(.shade2))
-            let editButtonColor = canEditPost ? Color(viewConfig.theme.baseColor) : Color(viewConfig.theme.baseColor.blend(.shade2))
-                        
-            Button(viewModel.isInCreateMode ? createPostButtonTitle : editPostButtonTitle) {
-                processPost()
-            }
-            .lineLimit(1)
-            .frame(minWidth: 40)
-            .foregroundColor(viewModel.isInCreateMode ? createButtonColor : editButtonColor)
-            .disabled(viewModel.isInCreateMode ? !canCreatePost : !canEditPost)
-            .accessibilityIdentifier(viewModel.isInCreateMode ? AccessibilityID.Social.PostComposer.createNewPostButton : AccessibilityID.Social.PostComposer.editPostButton)
-        }
-        .alert(isPresented: $showDismissAlert) {
-            Alert(title: Text(AmityLocalizedStringSet.Social.postDiscardAlertTitle.localizedString), message: Text(AmityLocalizedStringSet.Social.postDiscardAlertMessage.localizedString), primaryButton: .cancel(Text(AmityLocalizedStringSet.Social.postDiscardAlertButtonKeepEditing.localizedString)), secondaryButton: .destructive(Text(AmityLocalizedStringSet.General.discard.localizedString), action: {
-                
-                switch viewModel.mode {
-                case .createClip:
-                    host.controller?.navigationController?.popViewController(animated: true)
-                default:
-                    host.controller?.navigationController?.dismiss(animated: true)
-                }
-            }))
-        }
-    }
-    
     func isPostDraftEmpty() -> Bool {
         let isDraftEmpty =
         viewModel.postText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && viewModel.postTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         && mediaAttatchmentViewModel.medias.isEmpty
         return isDraftEmpty
     }
     
     func getErrorMessage(error: Error) -> String {
         let maxCharLimit = 50_000
-        
+
+        // Event post uses its own failure copy (stay in composer, show toast).
+        if viewModel.isEventPost {
+            if error.isAmityErrorCode(.banWordFound) {
+                return AmityLocalizedStringSet.Social.eventPostBlockedWordToast.localizedString
+            } else if error.isAmityErrorCode(.linkNotAllowed) {
+                return AmityLocalizedStringSet.Social.eventPostBlockedLinkToast.localizedString
+            } else {
+                return AmityLocalizedStringSet.Social.eventPostCreateFailedToast.localizedString
+            }
+        }
+
         var message =
         viewModel.isInCreateMode
         ? AmityLocalizedStringSet.Social.postCreateError.localizedString
         : AmityLocalizedStringSet.Social.postEditError.localizedString
         
         if viewModel.postText.utf16Count > maxCharLimit {
-            message = "Your post wasn't posted because it exceeds the 50,000 characters limit."
+            message = String(format: AmityLocalizedStringSet.Social.postTextExceedErrorMessage.localizedString, maxCharLimit)
         } else if error.isAmityErrorCode(.banWordFound) {
-            message = "Your post wasn't posted because it contains a blocked word."
+            message = AmityLocalizedStringSet.Social.postBanWordErrorMessage.localizedString
         } else if error.isAmityErrorCode(.linkNotAllowed) {
-            message = "Your post wasn't posted because it contains a link that's not allowed."
+            message = AmityLocalizedStringSet.Social.postLinkNotAllowedErrorMessage.localizedString
         } else {
             message =
             viewModel.isInCreateMode
@@ -463,19 +617,139 @@ public struct AmityPostComposerPage: AmityPageView {
     }
     
     private func processPost() {
+        if let links = viewModel.links, links.count >= 100 {
+            showAlertForLinkLimit()
+            return
+        }
+
+        // Check if there are product tags and if product catalogue is still enabled
+        let hasProductTags = !viewModel.productTags.isEmpty || !textEditorViewModel.productTags.isEmpty
+        if hasProductTags {
+            Task { @MainActor in
+                do {
+                    let isEnabled = try await AmityUIKit4Manager.client.getProductCatalogueSetting().enabled
+                    if !isEnabled {
+                        viewModel.updateProductCatalogueEnabled(false)
+                        showProductTagUnavailableAlert()
+                        return
+                    }
+                    executePostCreation()
+                } catch {
+                    // If we can't check the setting, proceed with post creation
+                    executePostCreation()
+                }
+            }
+        } else {
+            executePostCreation()
+        }
+    }
+
+    private func showProductTagUnavailableAlert() {
+        let alert = UIAlertController(
+            title: AmityLocalizedStringSet.Social.productTagUnavailableTitle.localizedString,
+            message: AmityLocalizedStringSet.Social.productTagUnavailableMessage.localizedString,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(UIAlertAction(
+            title: AmityLocalizedStringSet.Social.productTagReviewPost.localizedString,
+            style: .default
+        ){ _ in
+            // Clear product tags
+            self.clearProductTagsAndPublish(publish: false)
+        })
+
+        alert.addAction(UIAlertAction(
+            title: AmityLocalizedStringSet.Social.productTagPublish.localizedString,
+            style: .default
+        ) { _ in
+            // Clear product tags and proceed with post creation
+            self.clearProductTagsAndPublish(publish: true)
+        })
+
+        host.controller?.present(alert, animated: true)
+    }
+
+    private func clearProductTagsAndPublish(publish: Bool) {
+        // Clear text product tags
+        viewModel.textProductTags = []
+        textEditorViewModel.productTagManager.reset()
+
+        // Clear media product tags
+        for media in mediaAttatchmentViewModel.medias {
+            media.produtTags = []
+        }
+        viewModel.attachmentProductTags = AmityAttachmentProductTags()
+        viewModel.updateProductTags(medias: mediaAttatchmentViewModel.medias)
+
+        // Proceed with post creation
+        if publish {
+            executePostCreation()
+        }
+    }
+
+    /// An edit in a review-gated community is held for moderator approval, so the user
+    /// confirms before it leaves the composer. Moderators bypass review.
+    private var needsReviewConfirmation: Bool {
+        guard !viewModel.isInCreateMode, let post = viewModel.post,
+              post.targetCommunity != nil else { return false }
+        return post.targetCommunity?.postSettings == .adminReviewPostRequired && !viewModel.canReviewPost
+    }
+
+    private func showReviewConfirmationAlert() {
+        let alert = UIAlertController(
+            title: AmityLocalizedStringSet.Social.postEditSentForReviewTitle.localizedString,
+            message: AmityLocalizedStringSet.Social.postEditSentForReviewMessage.localizedString,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .cancel))
+        alert.addAction(UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .default) { _ in
+            didConfirmReview = true
+            executePostCreation(skipReviewConfirmation: true)
+        })
+
+        host.controller?.present(alert, animated: true)
+    }
+
+    private func executePostCreation(skipReviewConfirmation: Bool = false) {
+        if !skipReviewConfirmation && needsReviewConfirmation {
+            showReviewConfirmationAlert()
+            return
+        }
+
         isLoading = true
-        
+
         Task { @MainActor in
-            
+
             let isInCreateMode = viewModel.isInCreateMode
+            let sentProductTagCount = viewModel.productTags.count
             
+            // Prepare product tags for text and attachments if catalogue is enabled
+            var textProductTags: [AmityProductTagModel]? = nil
+            var attachmentProductTags: AmityAttachmentProductTags? = nil
+            if viewModel.isProductCatalogueEnabled {
+                textProductTags = viewModel.textProductTags
+                attachmentProductTags = viewModel.attachmentProductTags
+            }
+
             do {
                 // Create or edit post
                 let post: AmityPost?
                 if isInCreateMode {
-                    post = try await viewModel.createPost(medias: mediaAttatchmentViewModel.medias, files: [], hashtags: textEditorViewModel.existingHashtags)
+                    post = try await viewModel.createPost(medias: mediaAttatchmentViewModel.medias,
+                                                          files: [],
+                                                          hashtags: textEditorViewModel.existingHashtags,
+                                                          links: viewModel.getEmbeddedLinks(),
+                                                          textProductTags: textProductTags,
+                                                          attachmentProductTags: attachmentProductTags)
                 } else {
-                    post = try await viewModel.editPost(medias: mediaAttatchmentViewModel.medias, files: [], hashtags: textEditorViewModel.existingHashtags)
+                    post = try await viewModel.editPost(medias: mediaAttatchmentViewModel.medias,
+                                                        files: [],
+                                                        hashtags: textEditorViewModel.existingHashtags,
+                                                        links: viewModel.getEmbeddedLinks(),
+                                                        textProductTags: textProductTags,
+                                                        attachmentProductTags: attachmentProductTags)
                     
                     // Determine which media files were deleted (including all media types)
                     let currentMediaFileIds = mediaAttatchmentViewModel.medias.compactMap { media -> String? in
@@ -494,7 +768,6 @@ public struct AmityPostComposerPage: AmityPageView {
                     
                     // Notify that post images have been updated after successful edit
                     // Include the post and deleted file IDs as userInfo
-                    print("DeletedFileIds \(deletedMediaFileIds)" )
                     NotificationCenter.default.post(
                         name: .didPostImageUpdated,
                         object: post,
@@ -502,26 +775,55 @@ public struct AmityPostComposerPage: AmityPageView {
                     )
                 }
                 
+                // Compare sent product tag count with response to detect deleted products,
+                // or check if any product tag in the response has archived status
+                let showProductTagWarning: Bool
+                if let post, sentProductTagCount > 0 {
+                    let responseModel = AmityPostModel(post: post)
+                    let hasArchivedProduct = responseModel.allProductTags.contains { $0.object.status == .archived }
+                    let hasDeletedProductIncluded = responseModel.allProductTags.count < sentProductTagCount
+                    showProductTagWarning = hasDeletedProductIncluded || hasArchivedProduct
+                } else {
+                    showProductTagWarning = false
+                }
+
                 isLoading = false
-                
+
+                let isSentForReview = post?.getFeedType() == .reviewing
+
+                // Already confirmed on the composer, so report the outcome as a toast
+                // instead of a second modal.
+                let wasConfirmed = didConfirmReview
+
                 host.controller?.navigationController?.dismiss(animated: true, completion: {
-                    if post?.getFeedType() == .reviewing {
-                        let title = isInCreateMode ? "Posts sent for review" : "Post updates sent for review"
-                        let message = isInCreateMode ? "Your post has been submitted to the pending list. It will be published once approved by the community moderator" : "Your post update has been submitted to the pending list. It will be published once approved by the community moderator"
-                        
+                    // A toast replaces any toast already on screen, so show only one.
+                    if showProductTagWarning {
+                        Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.postComposerProductsUnavailableToast.localizedString)
+                    } else if isSentForReview && wasConfirmed {
+                        Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.postEditSentForReviewToast.localizedString)
+                    }
+                    if isSentForReview && !wasConfirmed {
+                        let title = isInCreateMode ? AmityLocalizedStringSet.Social.postComposerPostsSentForReviewTitle.localizedString : AmityLocalizedStringSet.Social.postComposerPostUpdatesSentForReviewTitle.localizedString
+                        let message = isInCreateMode ? AmityLocalizedStringSet.Social.postComposerPostSentForReviewMessage.localizedString : AmityLocalizedStringSet.Social.postComposerPostUpdateSentForReviewMessage.localizedString
+
                         let alertController = UIAlertController(title: title, message: message, preferredStyle: .alert)
-                        
-                        let okAction = UIAlertAction(title: AmityLocalizedStringSet.General.okay.localizedString, style: .cancel)
+
+                        let okAction = UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel)
                         alertController.addAction(okAction)
-                        
+
                         UIApplication.topViewController()?.present(alertController, animated: true)
+                    } else if viewModel.isEventPost && isInCreateMode {
+                        // Success toast shown over the event detail after the flow dismisses.
+                        Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.eventPostCreatedToast.localizedString)
                     }
                 })
                 
+                /// Send didPostCreated event to mod global feed listing
+                /// This event is observed in PostFeedViewModel
                 if isInCreateMode {
-                    /// Send didPostCreated event to mod global feed listing
-                    /// This event is observed in PostFeedViewModel
                     NotificationCenter.default.post(name: .didPostCreated, object: post)
+                } else {
+                    NotificationCenter.default.post(name: .didPostEdited, object: post)
                 }
             } catch {
                 processError(error: error)
@@ -541,24 +843,32 @@ public struct AmityPostComposerPage: AmityPageView {
         }
     }
     
-    private func scrollToCursorIfNeeded(scrollProxy: ScrollViewProxy, kbHeight: CGFloat) {
+    private func showAlertForLinkLimit() {
+        let alert = UIAlertController(title: AmityLocalizedStringSet.Social.postComposerLinkLimitAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.postComposerLinkLimitAlertMessage.localizedString, preferredStyle: .alert)
+        let action = UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel)
+        alert.addAction(action)
+
+        UIApplication.topViewController()?.present(alert, animated: true)
+    }
+    
+    private func scrollToCursorIfNeeded(kbHeight: CGFloat) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             let textView = textEditorViewModel.textView
             guard let selectedRange = textView.selectedTextRange else { return }
             guard let scrollView = findParentScrollView(of: textView) else { return }
-
+            
             // Cursor position on screen
             let caretRect = textView.caretRect(for: selectedRange.end)
             let caretInWindow = textView.convert(caretRect, to: nil)
-
+            
             // Top of keyboard + overlay area on screen
             let screenHeight = UIScreen.main.bounds.height
             let overlayHeight: CGFloat = 100
             let keyboardTop = screenHeight - kbHeight - overlayHeight
-
+            
             // Only scroll if cursor is behind the keyboard
             guard caretInWindow.maxY > keyboardTop else { return }
-
+            
             // Scroll down by exactly the overlap amount
             let overlap = caretInWindow.maxY - keyboardTop
             var offset = scrollView.contentOffset
@@ -566,7 +876,7 @@ public struct AmityPostComposerPage: AmityPageView {
             scrollView.setContentOffset(offset, animated: true)
         }
     }
-
+    
     private func findParentScrollView(of view: UIView) -> UIScrollView? {
         var current = view.superview
         

@@ -107,7 +107,7 @@ struct PollVoteImageOptionView: View {
                             .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade2)))
                         
                         let user = AmityUIKit4Manager.client.user?.snapshot
-                        AmityUserProfileImageView(displayName: user?.displayName ?? "", avatarURL: URL(string: user?.getAvatarInfo()?.fileURL ?? ""))
+                        AmityUserProfileImageView(displayName: user?.displayName ?? "", avatarURL: user?.resolvedAvatarURL)
                             .frame(width: 16, height: 16)
                             .clipShape(Circle())
                             .isHidden(!answer.isVotedByUser, remove: true)
@@ -128,11 +128,13 @@ struct PollVoteImageOptionView: View {
     var imageHeader: some View {
         VStack  {
             HStack {
-                Image(allowMultiSelection ? AmityIcon.pollCheckboxIcon.imageResource : AmityIcon.pollRadioIcon.imageResource)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 24, height: 24)
-                    .opacity(isSelected && mode == .vote ? 1 : 0)
+                if allowMultiSelection {
+                    AmityCheckboxSelectedIndicator(size: 24)
+                        .opacity(isSelected && mode == .vote ? 1 : 0)
+                } else {
+                    AmityRadioSelectedIndicator(size: 24)
+                        .opacity(isSelected && mode == .vote ? 1 : 0)
+                }
                 
                 Spacer()
                 
@@ -164,7 +166,7 @@ struct PollVoteImageOptionView: View {
         if answer.voteCount > 0 {
             let voteCountExcludingUser = answer.isVotedByUser ? answer.voteCount - 1 : answer.voteCount
             
-            var final = voteCountExcludingUser > 1 ? "\(voteCountExcludingUser.formattedCountString) voters" : "1 voter"
+            var final = voteCountExcludingUser > 1 ? String(format: AmityLocalizedStringSet.Social.pollVoters.localizedString, "\(voteCountExcludingUser.formattedCountString)") : String(format: AmityLocalizedStringSet.Social.pollVoter.localizedString, "1")
             final += answer.isVotedByUser ? " " + AmityLocalizedStringSet.Social.pollAnswerResultVotedByAndYou.localizedString : ""
             return final
         }

@@ -13,11 +13,49 @@
             "background_color": "#FFFFFF",
             "base_inverse_color": "#000000",
             "background_shade1_color": "#F6F7F8",
-            "highlight_color": "#1054DE"
+            "highlight_color": "#1054DE",
+            "alert_shade1_color": "#FB7159",
+            "black_color": "#000000",
+            "destructive_shade1_color": "#F38F96",
+            "destructive_shade2_color": "#EE5C66",
+            "destructive_shade3_color": "#EA3C49",
+            "destructive_shade4_color": "#E50B1B",
+            "destructive_shade5_color": "#A30813",
+            "event_host_bg_color": "#EAE2FF",
+            "event_host_fg_color": "#4B1BD0",
+            "live_color": "#FF305A",
+            "primary_shade4_color": "#1A4499",
+            "primary_shade3_color": "#D9E5FC",
+            "primary_shade2_color": "#A9C4F9",
+            "primary_shade1_color": "#4A82F2",
+            "neutral_grey_shade1_color": "#EBECEF",
+            "neutral_grey_shade2_color": "#A5A9B5",
+            "neutral_grey_shade3_color": "#898E9E",
+            "neutral_grey_shade4_color": "#636878",
+            "neutral_grey_shade5_color": "#40434E",
+            "neutral_grey_shade6_color": "#292B32",
+            "white_color": "#FFFFFF",
+            "transparent_black_shade4_color": "#00000099",
+            "transparent_black_shade2_color": "#0000004D",
+            "transparent_black_shade1_color": "#0000004D",
+            "transparent_white_shade6_color": "#FFFFFF4D",
+            "transparent_white_shade1_color": "#FFFFFF1A",
+            "transparent_white_shade2_color": "#FFFFFF1A",
+            "transparent_white_shade3_color": "#FFFFFF33",
+            "transparent_black_shade3_color": "#00000080",
+            "transparent_black_shade5_color": "#000000CC",
+            "transparent_red_shade1_color": "#FF305A4D",
+            "transparent_white_shade7_color": "#FFFFFF4D",
+            "transparent_white_shade5_color": "#FFFFFF4D",
+            "transparent_white_shade4_color": "#FFFFFF4D",
+            "secondary_shade1_color": "#636878",
+            "secondary_shade2_color": "#898E9E",
+            "secondary_shade3_color": "#A5A9B5",
+            "secondary_shade4_color": "#EBECEF"
         },
         "dark": {
             "primary_color": "#1054DE",
-            "secondary_color": "#292B32",
+            "secondary_color": "#EBECEF",
             "base_color": "#EBECEF",
             "base_shade1_color": "#A5A9B5",
             "base_shade2_color": "#6E7487",
@@ -27,39 +65,86 @@
             "background_color": "#191919",
             "base_inverse_color": "#FFFFFF",
             "background_shade1_color": "#40434E",
-            "highlight_color": "#1054DE"
+            "highlight_color": "#4A82F2",
+            "alert_shade1_color": "#FB7159",
+            "black_color": "#000000",
+            "destructive_shade1_color": "#F38F96",
+            "destructive_shade2_color": "#EE5C66",
+            "destructive_shade3_color": "#EA3C49",
+            "destructive_shade4_color": "#E50B1B",
+            "destructive_shade5_color": "#A30813",
+            "event_host_bg_color": "#EAE2FF",
+            "event_host_fg_color": "#4B1BD0",
+            "live_color": "#FF305A",
+            "primary_shade4_color": "#1A4499",
+            "primary_shade3_color": "#D9E5FC",
+            "primary_shade2_color": "#A9C4F9",
+            "primary_shade1_color": "#4A82F2",
+            "neutral_grey_shade1_color": "#EBECEF",
+            "neutral_grey_shade2_color": "#A5A9B5",
+            "neutral_grey_shade3_color": "#898E9E",
+            "neutral_grey_shade4_color": "#636878",
+            "neutral_grey_shade5_color": "#40434E",
+            "neutral_grey_shade6_color": "#292B32",
+            "white_color": "#FFFFFF",
+            "transparent_black_shade4_color": "#00000099",
+            "transparent_black_shade2_color": "#0000004D",
+            "transparent_black_shade1_color": "#0000004D",
+            "transparent_white_shade6_color": "#FFFFFF4D",
+            "transparent_white_shade1_color": "#FFFFFF1A",
+            "transparent_white_shade2_color": "#FFFFFF1A",
+            "transparent_white_shade3_color": "#FFFFFF33",
+            "transparent_black_shade3_color": "#00000080",
+            "transparent_black_shade5_color": "#000000CC",
+            "transparent_red_shade1_color": "#FF305A4D",
+            "transparent_white_shade7_color": "#FFFFFF4D",
+            "transparent_white_shade5_color": "#FFFFFF4D",
+            "transparent_white_shade4_color": "#FFFFFF4D",
+            "secondary_shade1_color": "#A5A9B5",
+            "secondary_shade2_color": "#898E9E",
+            "secondary_shade3_color": "#40434E",
+            "secondary_shade4_color": "#292B32"
         }
     },
     "excludes": [
-        "user_profile_page/user_profile_header/user_profile_action",
-        "user_profile_page/*/user_profile_content",
-        "user_profile_page/*/create_post_button",
-        "community_setting_page/*/story_setting",
-        "community_notification_page/*/story_notification_setting"
+      "social_home_page/empty_newsfeed/create_community_button",
+      "social_home_page/empty_newsfeed/explore_communities_button",
+      "social_home_page/empty_newsfeed/description",
+      "user_profile_page/*/create_post_button",
+      "community_setting_page/*/story_setting"
     ],
     "feature_flags": {
         "post": {
             "clip": {
-                "can_create":  "all",
+                "can_create": "all",
                 "can_view_tab": "all"
             }
+        },
+        "chat": {
+            "enabled_channel_types": ["conversation", "community"],
+            "channel_list_sort_by": "lastActivity",
+            "conversation_chat_user_actions": [
+                { "name": "mute",   "enabled": true },
+                { "name": "report", "enabled": true },
+                { "name": "block",  "enabled": true }
+            ]
         }
     },
     "message_reactions": [
         {
-            "name": "heart",
-            "image": "messageReactionHeart"
-        },
-        {
             "name": "like",
             "image": "messageReactionLike"
+        },
+        {
+            "name": "love",
+            "image": "messageReactionHeart"
         },
         {
             "name": "fire",
             "image": "messageReactionFire"
         },
         {
-            "name": "grinning",
+            "name": "happy",
             "image": "messageReactionGrinning"
         },
         {
@@ -90,11 +175,26 @@
         }
     ],
     "reactions": [
-        { "name": "like", "image": "messageReactionLike"},
-        { "name": "heart", "image": "messageReactionHeart"},
-        { "name": "fire", "image": "messageReactionFire"},
-        { "name": "grinning", "image": "messageReactionGrinning"},
-        { "name": "sad", "image": "messageReactionSad"}
+        {
+            "name": "like",
+            "image": "messageReactionLike"
+        },
+        {
+            "name": "heart",
+            "image": "messageReactionHeart"
+        },
+        {
+            "name": "fire",
+            "image": "messageReactionFire"
+        },
+        {
+            "name": "grinning",
+            "image": "messageReactionGrinning"
+        },
+        {
+            "name": "sad",
+            "image": "messageReactionSad"
+        }
     ],
     "customizations": {
         "camera_page/*/*": {
@@ -105,31 +205,23 @@
         },
         "create_story_page/*/*": {},
         "create_story_page/*/back_button": {
-            "back_icon": "backArrowIcon",
-            "background_color": "#000000"
+            "back_icon": "backArrowIcon"
         },
         "create_story_page/*/aspect_ratio_button": {
-            "aspect_ratio_icon": "aspectRatioIcon",
-            "background_color": "#000000"
+            "aspect_ratio_icon": "aspectRatioIcon"
         },
         "create_story_page/*/story_hyperlink_button": {
-            "hyperlink_button_icon": "hyperLinkIcon",
-            "background_color": "#000000"
+            "hyperlink_button_icon": "hyperLinkIcon"
         },
         "create_story_page/*/hyper_link": {
-            "hyper_link_icon": "hyperLinkBlueIcon",
-            "background_color": "#EBECEF"
+            "hyper_link_icon": "hyperLinkBlueIcon"
         },
         "create_story_page/*/share_story_button": {
             "share_icon": "nextIcon",
-            "background_color": "#FFFFFF",
             "hide_avatar": false
         },
         "story_page/*/*": {},
-        "story_page/*/progress_bar": {
-            "progress_color": "#FFFFFF",
-            "background_color": "#FFFFFF"
-        },
+        "story_page/*/progress_bar": {},
         "story_page/*/overflow_menu": {
             "overflow_menu_icon": "threeDotIcon"
         },
@@ -140,32 +232,26 @@
             "impression_icon": "eyeIcon"
         },
         "story_page/*/story_comment_button": {
-            "comment_icon": "storyCommentIcon",
-            "background_color": "#292B32"
+            "comment_icon": "storyCommentIcon"
         },
         "story_page/*/story_reaction_button": {
-            "reaction_icon": "storyLikeIcon",
-            "background_color": "#292B32"
+            "reaction_icon": "storyLikeIcon"
         },
         "story_page/*/create_new_story_button": {
-            "create_new_story_icon": "plus.png",
-            "background_color": "#1243EE"
+            "create_new_story_icon": "plus.png"
         },
         "story_page/*/speaker_button": {
             "mute_icon": "muteIcon",
-            "unmute_icon": "unmuteIcon",
-            "background_color": "#6A6A6B"
+            "unmute_icon": "unmuteIcon"
         },
         "*/edit_comment_component/*": {},
         "*/edit_comment_component/cancel_button": {
             "cancel_icon": "",
-            "cancel_button_text": "cancel",
-            "background_color": "#1243EE"
+            "cancel_button_text": "cancel"
         },
         "*/edit_comment_component/save_button": {
             "save_icon": "",
-            "save_button_text": "Save",
-            "background_color": "#1243EE"
+            "save_button_text": "Save"
         },
         "*/hyper_link_config_component/*": {
             "component_theme": {
@@ -177,25 +263,17 @@
         },
         "*/hyper_link_config_component/done_button": {
             "done_icon": "",
-            "done_button_text": "Done",
-            "background_color": "#1243EE"
+            "done_button_text": ""
         },
         "*/hyper_link_config_component/cancel_button": {
             "cancel_icon": "",
-            "cancel_button_text": "Cancel"
+            "cancel_button_text": ""
         },
         "*/comment_tray_component/*": {},
         "*/story_tab_component/*": {},
-        "*/story_tab_component/story_ring": {
-            "progress_color": [
-                "#339AF9",
-                "#78FA58"
-            ],
-            "background_color": "#EBECEF"
-        },
+        "*/story_tab_component/story_ring": {},
         "*/story_tab_component/create_new_story_button": {
-            "create_new_story_icon": "createStoryIcon",
-            "background_color": "#FFFFFF"
+            "create_new_story_icon": "createStoryIcon"
         },
         "*/*/close_button": {
             "close_icon": "closeIcon"
@@ -249,7 +327,7 @@
         "live_chat_page/reaction_list/user_display_name": {},
         "live_chat_page/reaction_list/reaction_image_view": {},
         "social_home_page/top_navigation/header_label": {
-            "text": "Community"
+            "text": ""
         },
         "social_home_page/top_navigation/global_search_button": {
             "icon": "searchIcon"
@@ -261,29 +339,29 @@
             "icon": "bellIcon"
         },
         "social_home_page/*/newsfeed_button": {
-            "text": "Newsfeed"
+            "text": ""
         },
         "social_home_page/*/explore_button": {
-            "text": "Explore"
+            "text": ""
         },
         "social_home_page/*/my_communities_button": {
-            "text": "My Communities"
+            "text": ""
         },
         "social_home_page/empty_newsfeed/illustration": {
             "icon": "emptyNewsFeedIcon"
         },
         "social_home_page/empty_newsfeed/title": {
-            "text": "Your Feed is empty"
+            "text": ""
         },
         "social_home_page/empty_newsfeed/description": {
-            "text": "Find community or create your own"
+            "text": ""
         },
-        "social_home_page/empty_newsfeed/explore_communitties_button": {
+        "social_home_page/empty_newsfeed/explore_communities_button": {
             "icon": "exploreIcon",
-            "text": "Explore Community"
+            "text": ""
         },
         "social_home_page/empty_newsfeed/create_community_button": {
-            "text": "Create Community"
+            "text": ""
         },
         "social_home_page/my_communities/community_avatar": {},
         "social_home_page/my_communities/community_display_name": {},
@@ -314,15 +392,15 @@
         "*/post_content/post_content_view_count": {},
         "*/post_content/reaction_button": {
             "icon": "likeActionIcon",
-            "text": "Like"
+            "text": ""
         },
         "*/post_content/comment_button": {
             "icon": "commentActionIcon",
-            "text": "Comment"
+            "text": ""
         },
         "*/post_content/share_button": {
             "icon": "shareActionIcon",
-            "text": "Share"
+            "text": ""
         },
         "*/post_content/announcement_badge": {
             "image": "communityAnnouncementBadge"
@@ -340,7 +418,7 @@
             "icon": "backgroundedCloseIcon"
         },
         "social_global_search_page/top_search_bar/cancel_button": {
-            "text": "Cancel"
+            "text": ""
         },
         "social_global_search_page/community_search_result/community_avatar": {},
         "social_global_search_page/community_search_result/community_display_name": {},
@@ -412,149 +490,149 @@
             "image": "closeIcon"
         },
         "community_setup_page/*/title": {
-            "text": "Create community"
+            "text": ""
         },
         "community_setup_page/*/community_edit_title": {
-            "text": "Edit community"
+            "text": ""
         },
         "community_setup_page/*/community_name_title": {
-            "text": "Community name"
+            "text": ""
         },
         "community_setup_page/*/community_about_title": {
-            "text": "About"
+            "text": ""
         },
         "community_setup_page/*/community_category_title": {
-            "text": "Categories"
+            "text": ""
         },
         "community_setup_page/*/community_privacy_title": {
-            "text": "Privacy"
+            "text": ""
         },
         "community_setup_page/*/community_privacy_private_icon": {
             "image": "lockBlackIcon"
         },
         "community_setup_page/*/community_privacy_private_title": {
-            "text": "Private"
+            "text": ""
         },
         "community_setup_page/*/community_privacy_private_description": {
-            "text": "Only members invited by the moderators can join, view, and search the posts in this community."
+            "text": ""
         },
         "community_setup_page/*/community_privacy_public_icon": {
             "image": "globeIcon"
         },
         "community_setup_page/*/community_privacy_public_title": {
-            "text": "Public"
+            "text": ""
         },
         "community_setup_page/*/community_privacy_public_description": {
-            "text": "Community is discoverable by anyone. Content is visible to anyone.",
+            "text": ""
         },
         "community_setup_page/*/community_add_member_title": {
-            "text": "Member"
+            "text": ""
         },
         "community_setup_page/*/community_add_member_button": {
-            "text": "Add",
+            "text": "",
             "image": "plusIcon"
         },
         "community_setup_page/*/community_invite_member_title": {
-            "text": "Invite members"
+            "text": ""
         },
         "community_setup_page/*/community_invite_member_description": {
-            "text": "They will join as members after accepting your invitation."
+            "text": ""
         },
         "community_setup_page/*/community_invite_member_button": {
-            "text": "Invite",
+            "text": "",
             "image": "plusIcon"
         },
         "community_setup_page/*/community_create_button": {
-            "text": "Create community",
+            "text": "",
             "image": "plusIcon"
         },
         "community_setup_page/*/community_edit_button": {
-            "text": "Save",
+            "text": "",
             "image": "value"
         },
         "community_setup_page/*/image_button": {
-            "text": "Photo",
+            "text": "",
             "image": "photoAttatchmentIcon"
         },
         "community_setup_page/*/camera_button": {
-            "text": "Camera",
+            "text": "",
             "image": "cameraAttatchmentIcon"
         },
         "community_setup_page/*/community_membership_title": {
-            "text": "Membership"
+            "text": ""
         },
         "community_setup_page/*/community_membership_description": {
-            "text": "Requires moderator approval"
+            "text": ""
         },
         "community_setup_page/*/community_membership_sub_description": {
-            "text": "Users will become members only when their join request is approved by a moderator of this community."
+            "text": ""
         },
         "community_setup_page/*/community_privacy_private_and_visible_icon": {
             "image": "globePrivateIcon"
         },
         "community_setup_page/*/community_privacy_private_and_visible_title": {
-            "text": "Private & visible"
+            "text": ""
         },
         "community_setup_page/*/community_privacy_private_and_visible_description": {
-            "text": "Community is discoverable by anyone. Content is hidden from non-members."
+            "text": ""
         },
         "community_setup_page/*/community_privacy_private_and_hidden_icon": {
             "image": "lockBlackIcon"
         },
         "community_setup_page/*/community_privacy_private_and_hidden_title": {
-            "text": "Private & hidden"
+            "text": ""
         },
         "community_setup_page/*/community_privacy_private_and_hidden_description": {
-            "text": "Community and content are hidden from non-members."
+            "text": ""
         },
         "community_add_category_page/*/*": {},
         "community_add_member_page/*/*": {},
         "community_invite_member_page/*/title": {
-            "text": "Invite member"
+            "text": ""
         },
         "community_invite_member_page/*/invite_button": {
-            "text": "Invite"
+            "text": ""
         },
         "pending_posts_page/*/*": {},
         "pending_posts_page/*/back_button": {
             "image": "backIcon"
         },
         "pending_posts_page/*/title": {
-            "text": "Pending posts"
+            "text": ""
         },
         "pending_posts_page/pending_post_content/*": {},
         "pending_posts_page/pending_post_content/timestamp": {},
         "pending_posts_page/pending_post_content/post_accept_button": {
-            "text": "Accept"
+            "text": ""
         },
         "pending_posts_page/pending_post_content/post_decline_button": {
-            "text": "Decline"
+            "text": ""
         },
         "community_membership_page/*/*": {},
         "community_setting_page/*/*": {},
         "community_setting_page/*/edit_profile": {
-            "text": "Community profile"
+            "text": ""
         },
         "community_setting_page/*/members": {
-            "text": "Members"
+            "text": ""
         },
         "community_setting_page/*/notifications": {
-            "text": "Notifications"
+            "text": ""
         },
         "community_setting_page/*/post_permission": {
-            "text": "Post permission"
+            "text": ""
         },
         "community_setting_page/*/story_setting": {
-            "text": "Story comments"
+            "text": ""
         },
         "community_setting_page/*/leave_community": {
-            "text": "Leave community"
+            "text": ""
         },
         "community_setting_page/*/close_community": {
-            "text": "Close community"
+            "text": ""
         },
         "community_setting_page/*/close_community_description": {
-            "text": "Closing this community will remove the community  page and all its content and comments."
+            "text": ""
         },
         "community_post_permission_page/*/*": {},
         "community_story_setting_page/*/*": {},
@@ -564,19 +642,19 @@
         "community_stories_notification_page/*/*": {},
         "social_home_page/create_post_menu/*": {},
         "social_home_page/create_post_menu/create_post_button": {
-            "text": "Post",
+            "text": "",
             "image": "createPostMenuIcon"
         },
         "social_home_page/create_post_menu/create_story_button": {
-            "text": "Story",
+            "text": "",
             "image": "createStoryMenuIcon"
         },
         "social_home_page/create_post_menu/create_poll_button": {
-            "text": "Poll",
+            "text": "",
             "image": "createPollMenuIcon"
         },
         "social_home_page/create_post_menu/create_livestream_button": {
-            "text": "Livestream",
+            "text": "",
             "image": "createLivestreamMenuIcon"
         },
         "select_post_target_page/*/close_button": {
@@ -584,19 +662,19 @@
         },
         "select_post_target_page/*/my_timeline_avatar": {},
         "select_post_target_page/*/title": {
-            "text": "Post to"
+            "text": ""
         },
         "select_post_target_page/*/my_timeline_text": {
-            "text": "My Timeline"
+            "text": ""
         },
         "select_story_target_page/*/close_button": {
             "image": "closeIcon"
         },
         "select_story_target_page/*/title": {
-            "text": "Share To"
+            "text": ""
         },
         "poll_post_composer_page/*/post_title": {
-            "text": "Post title",
+            "text": ""
         },
         "post_composer_page/*/*": {},
         "post_composer_page/*/close_button": {
@@ -604,13 +682,13 @@
         },
         "post_composer_page/*/community_display_name": {},
         "post_composer_page/*/create_new_post_button": {
-            "text": "Post"
+            "text": ""
         },
         "post_composer_page/*/edit_post_button": {
-            "text": "Save"
+            "text": ""
         },
         "post_composer_page/*/edit_post_title": {
-            "text": "Edit post"
+            "text": ""
         },
         "post_composer_page/media_attachment/*": {},
         "post_composer_page/media_attachment/camera_button": {
@@ -627,19 +705,19 @@
         },
         "post_composer_page/detailed_media_attachment/*": {},
         "post_composer_page/detailed_media_attachment/camera_button": {
-            "text": "Camera",
+            "text": "",
             "image": "cameraAttatchmentIcon"
         },
         "post_composer_page/detailed_media_attachment/image_button": {
-            "text": "Photo",
+            "text": "",
             "image": "photoAttatchmentIcon"
         },
         "post_composer_page/detailed_media_attachment/video_button": {
-            "text": "Video",
+            "text": "",
             "image": "videoAttatchmentIcon"
         },
         "post_composer_page/detailed_media_attachment/file_button": {
-            "text": "Attachment",
+            "text": "",
             "image": "attatchmentIcon"
         },
         "social_home_page/community_categories/*": {},
@@ -674,112 +752,179 @@
         "user_relationship_page/*/*": {},
         "user_pending_follow_request_page/*/*": {},
         "user_profile_page/user_profile_header/follow_user_button": {
-            "text": "Follow",
+            "text": "",
             "image": "plusIcon"
         },
         "user_profile_page/user_profile_header/following_user_button": {
-            "text": "Following",
+            "text": "",
             "image": "followingUserIcon"
         },
         "user_profile_page/user_profile_header/pending_user_button": {
-            "text": "Cancel request",
+            "text": "",
             "image": "pendingUserFollowRequestIcon"
         },
         "user_profile_page/user_profile_header/unblock_user_button": {
-            "text": "Unblock",
+            "text": "",
             "image": "unblockUserIcon"
         },
         "user_profile_page/user_profile_header/user_avatar": {},
         "user_profile_page/user_profile_header/user_name": {},
         "user_profile_page/user_profile_header/user_description": {},
         "user_profile_page/user_profile_header/user_following": {
-            "text": "following"
+            "text": ""
         },
         "user_profile_page/user_profile_header/user_follower": {
-            "text": "followers"
+            "text": ""
         },
         "user_profile_page/user_feed/empty_user_feed": {
-            "text": "No post yet",
+            "text": "",
             "image": "communityProfileEmptyPostIcon"
         },
         "user_profile_page/user_feed/private_user_feed": {
-            "text": "This account is private",
+            "text": "",
             "image": "privateFeedIcon"
         },
         "user_profile_page/user_feed/private_user_feed_info": {
-            "text": "Follow this user to see their posts."
+            "text": ""
         },
         "user_profile_page/user_feed/blocked_user_feed": {
-            "text": "You’ve blocked this user",
+            "text": "",
             "image": "blockedFeedIcon"
         },
         "user_profile_page/user_feed/blocked_user_feed_info": {
-            "text": "Unblock to see their posts."
+            "text": ""
         },
         "user_profile_page/user_image_feed/empty_user_image_feed": {
-            "text": "No photo yet",
+            "text": "",
             "image": "communityProfileEmptyImageIcon"
         },
         "user_profile_page/user_image_feed/private_user_image_feed": {
-            "text": "This account is private",
+            "text": "",
             "image": "privateFeedIcon"
         },
         "user_profile_page/user_image_feed/private_user_image_feed_info": {
-            "text": "Follow this user to see their posts."
+            "text": ""
         },
         "user_profile_page/user_image_feed/blocked_user_image_feed": {
-            "text": "You’ve blocked this user",
+            "text": "",
             "image": "blockedFeedIcon"
         },
         "user_profile_page/user_image_feed/blocked_user_image_feed_info": {
-            "text": "Unblock to see their posts."
+            "text": ""
         },
         "user_profile_page/user_video_feed/empty_user_video_feed": {
-            "text": "No video yet",
+            "text": "",
             "image": "communityProfileEmptyVideoIcon"
         },
         "user_profile_page/user_video_feed/private_user_video_feed": {
-            "text": "This account is private",
+            "text": "",
             "image": "privateFeedIcon"
         },
         "user_profile_page/user_video_feed/private_user_video_feed_info": {
-            "text": "Follow this user to see their posts."
+            "text": ""
         },
         "user_profile_page/user_video_feed/blocked_user_video_feed": {
-            "text": "You’ve blocked this user",
+            "text": "",
             "image": "blockedFeedIcon"
         },
         "user_profile_page/user_video_feed/blocked_user_video_feed_info": {
-            "text": "Unblock to see their posts."
+            "text": ""
         },
         "edit_user_profile_page/*/*": {},
         "edit_user_profile_page/*/back_button": {
             "image": "backIcon"
         },
         "edit_user_profile_page/*/title": {
-            "text": "Edit Profile"
+            "text": ""
         },
         "edit_user_profile_page/*/user_display_name_title": {
-            "text": "Display name"
+            "text": ""
         },
         "edit_user_profile_page/*/user_about_title": {
-            "text": "About"
+            "text": ""
         },
         "edit_user_profile_page/*/update_user_profile_button": {
-            "text": "Save"
+            "text": ""
         },
         "blocked_users_page/*/*": {},
         "blocked_users_page/*/back_button": {
             "image": "backIcon"
         },
         "blocked_users_page/*/title": {
-            "text": "Manage blocked users"
+            "text": ""
         },
         "blocked_users_page/*/unblock_user_button": {
-            "text": "Unblock"
+            "text": ""
         },
         "livestream_player_page/*/*": {
             "theme": {}
+        },
+        "livestream_player_page/*/live_viewer_count_element": {
+            "theme": {}
+        },
+        "livestream_player_page/product_tag_list_bottomsheet/*": {
+            "theme": {
+                "light": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                },
+                "dark": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                }
+            }
+        },
+        "livestream_player_page/product_tag_selection_bottomsheet/*": {
+            "theme": {
+                "light": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                },
+                "dark": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                }
+            }
         },
         "livestream_post_target_selection_page/*/*": {
             "theme": {}
@@ -791,10 +936,10 @@
         "livestream_post_target_selection_page/*/my_timeline_avatar": {},
         "livestream_post_target_selection_page/*/my_timeline_text": {
             "theme": {},
-            "text": "My Timeline"
+            "text": ""
         },
         "livestream_post_target_selection_page/*/title": {
-            "text": "Live on"
+            "text": ""
         },
         "create_livestream_page/*/*": {
             "theme": {
@@ -831,6 +976,70 @@
         "create_livestream_page/*/start_livestream_button": {
             "image": "value"
         },
+        "create_livestream_page/product_tag_list_bottomsheet/*": {
+            "theme": {
+                "light": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                },
+                "dark": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                }
+            }
+        },
+        "create_livestream_page/product_tag_selection_bottomsheet/*": {
+            "theme": {
+                "light": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                },
+                "dark": {
+                    "primary_color": "#1054DE",
+                    "secondary_color": "#292B32",
+                    "base_color": "#EBECEF",
+                    "base_shade1_color": "#A5A9B5",
+                    "base_shade2_color": "#6E7487",
+                    "base_shade3_color": "#40434E",
+                    "base_shade4_color": "#292B32",
+                    "alert_color": "#FA4D30",
+                    "background_color": "#191919",
+                    "base_inverse_color": "#FFFFFF",
+                    "background_shade1_color": "#40434E",
+                    "highlight_color": "#1054DE"
+                }
+            }
+        },
         "create_livestream_page/create_livestream_bottom_bar/*": {
             "theme": {}
         },
@@ -858,18 +1067,18 @@
             "image": "value"
         },
         "thumbnail_preview_page/*/save_thumbnail_button": {
-            "text": "value"
+            "text": ""
         },
         "*/thumbnail_action/*": {
             "theme": {}
         },
         "*/thumbnail_action/change_thumbnail_button": {
             "image": "value",
-            "text": "value"
+            "text": ""
         },
         "*/thumbnail_action/delete_thumbnail_button": {
             "image": "value",
-            "text": "value"
+            "text": ""
         },
         "livestream_terminated_page/*/*": {
             "theme": {}
@@ -881,17 +1090,17 @@
             "theme": {}
         },
         "edit_livestream_post_page/*/edit_livestream_post_title": {
-            "text": "value"
+            "text": ""
         },
         "edit_livestream_post_page/*/edit_livestream_post_save_button": {
-            "text": "value"
+            "text": ""
         },
         "edit_livestream_post_page/*/edit_livestream_change_thumbnail_button": {
-            "text": "value",
+            "text": "",
             "image": "value"
         },
         "edit_livestream_post_page/*/edit_livestream_preview_text": {
-            "text": "value"
+            "text": ""
         },
         "notification_tray_page/*/*": {
             "theme": {}
@@ -900,58 +1109,59 @@
             "image": "value"
         },
         "notification_tray_page/*/title": {
-            "text": "Notifications"
+            "text": ""
         },
         "notification_tray_page/*/empty_notification": {
             "image": "notificationTrayEmptyIcon",
-            "text": "No notifications"
+            "text": ""
         },
         "notification_tray_page/*/user_avatar": {},
         "notification_tray_page/*/no_internet_connection": {
             "image": "noInternetIcon",
-            "text": "No internet connection"
+            "text": ""
         },
         "*/livestream_chat_feed/*": {},
+        "*/livestream_chat_feed/pinned_message_banner": {},
         "*/livestream_chat_compose_bar/*": {},
         "pending_request_page/*/*": {},
         "pending_request_page/*/back_button": {
             "image": "backIcon"
         },
         "pending_request_page/*/title": {
-            "text": "Pending requests"
+            "text": ""
         },
         "pending_request_page/pending_post_list/*": {},
         "pending_request_page/pending_post_list/timestamp": {},
         "pending_request_page/pending_post_list/post_accept_button": {
-            "text": "Accept"
+            "text": ""
         },
         "pending_request_page/pending_post_list/post_decline_button": {
-            "text": "Decline"
+            "text": ""
         },
         "pending_request_page/*/posts_button_tab": {
-            "text": "Posts"
+            "text": ""
         },
         "pending_request_page/pending_post_list/posts_tab_description": {
-            "text": "Decline pending post will permanently delete the selected post from community."
+            "text": ""
         },
         "pending_request_page/*/join_requests_button_tab": {
-            "text": "Join requests"
+            "text": ""
         },
         "pending_request_page/join_request_content/join_requests_tab_description": {
-            "text": "Declining a join request is irreversible. The user must send a new request if declined."
+            "text": ""
         },
         "pending_request_page/join_request_content/join_accept_button": {
-            "text": "Accept"
+            "text": ""
         },
         "pending_request_page/join_request_content/join_decline_button": {
-            "text": "Decline"
+            "text": ""
         },
         "social_home_page/create_post_menu/create_clip_button": {
-            "text": "Clip",
+            "text": "",
             "image": "createClipMenuIcon"
         },
         "social_home_page/*/clipsfeed_button": {
-            "text": "Clips",
+            "text": ""
         },
         "clip_feed_page/*/*": {
             "theme": {}
@@ -960,7 +1170,7 @@
             "image": "value"
         },
         "clip_feed_page/*/title": {
-            "text": "value"
+            "text": ""
         },
         "clip_feed_page/*/create_new_clip_button": {
             "image": "value"
@@ -994,7 +1204,7 @@
             "image": "value"
         },
         "create_clip_post_page/*/record_timer_status": {
-            "text": "value"
+            "text": ""
         },
         "create_clip_post_page/*/cancel_create_clip_button": {
             "image": "value"
@@ -1021,83 +1231,134 @@
             "image": "value"
         },
         "user_profile_page/user_video_feed/videos_button": {
-            "text": "Videos"
+            "text": ""
         },
         "user_profile_page/user_video_feed/clips_button": {
-            "text": "Clips"
+            "text": ""
         },
         "user_profile_page/user_video_feed/empty_clip_feed": {
-            "text": "No clips yet",
+            "text": "",
             "image": "emptyClipIcon"
         },
         "community_profile_page/community_video_feed/videos_button": {
-            "text": "Videos"
+            "text": ""
         },
         "community_profile_page/community_video_feed/clips_button": {
-            "text": "Clips"
+            "text": ""
         },
         "community_profile_page/community_video_feed/empty_clip_feed": {
-            "text": "No clips yet",
+            "text": "",
             "image": "emptyClipIcon"
         },
         "livestream_player_page/*/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "livestream_player_page/*/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy live stream link"
+            "text": ""
         },
         "create_livestream_page/*/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "create_livestream_page/*/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy live stream link"
+            "text": ""
         },
-
         "clip_feed_page/*/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "clip_feed_page/*/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy clip link"
+            "text": ""
         },
         "post_detail_page/*/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "post_detail_page/*/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy post link"
+            "text": ""
         },
         "*/post_content/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "*/post_content/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy post link"
+            "text": ""
         },
         "user_profile_page/*/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "user_profile_page/*/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy profile link"
+            "text": ""
         },
         "community_profile_page/*/share_link": {
             "image": "shareToIcon",
-            "text": "Share to"
+            "text": ""
         },
         "community_profile_page/*/copy_link": {
             "image": "copyLinkIcon",
-            "text": "Copy profile link"
-        }
-        
-        
+            "text": ""
+        },
+        "social_home_page/*/communities_button": {
+            "text": ""
+        },
+        "social_home_page/*/events_button": {
+            "text": ""
+        },
+        "social_home_page/create_post_menu/create_event_button": {
+            "text": "",
+            "image": ""
+        },
+        "select_event_target_page/*/*": {},
+        "select_event_target_page/*/close_button": {
+            "image": "closeIcon"
+        },
+        "select_event_target_page/*/title": {
+            "text": ""
+        },
+        "event_setup_page/*/*": {},
+        "event_setup_page/*/title": {
+            "text": ""
+        },
+        "event_setup_page/*/camera_button": {
+            "text": "",
+            "image": ""
+        },
+        "event_setup_page/*/image_button": {
+            "text": "",
+            "image": ""
+        },
+        "event_setup_page/*/event_name_title": {
+            "text": ""
+        },
+        "event_setup_page/*/event_details_title": {
+            "text": ""
+        },
+        "event_setup_page/*/event_date_time_title": {
+            "text": ""
+        },
+        "event_setup_page/*/event_location_title": {
+            "text": ""
+        },
+        "event_detail_page/*/*": {},
+        "event_detail_page/*/copy_link": {
+            "image": "copyLinkIcon",
+            "text": ""
+        },
+        "event_detail_page/*/share_link": {
+            "image": "shareToIcon",
+            "text": ""
+        },
+        "social_home_page/my_event_feed_component/*": {},
+        "social_home_page/explore_event_feed_component/*": {},
+        "upcoming_events_page/*/*": {},
+        "past_events_page/*/*": {}
     }
 }

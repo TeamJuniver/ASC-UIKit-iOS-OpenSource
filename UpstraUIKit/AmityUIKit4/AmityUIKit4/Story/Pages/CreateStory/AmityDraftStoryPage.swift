@@ -44,6 +44,11 @@ public struct AmityDraftStoryPage: AmityPageView {
     }
     
     public var body: some View {
+        AmityModuleGateView(pageId: .storyCreationPage) { gatedBody }
+    }
+
+    @ViewBuilder
+    private var gatedBody: some View {
         AmityView(configId: configId, config: { configDict in
             
         }) { config in
@@ -63,7 +68,7 @@ public struct AmityDraftStoryPage: AmityPageView {
                             }, label: {
                                 Image(AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .backButtonElement, key: "back_icon", of: String.self) ?? ""))
                                     .frame(width: 32, height: 32)
-                                    .background(Color(UIColor(hex: viewConfig.getConfig(elementId: .backButtonElement, key: "background_color", of: String.self) ?? "").withAlphaComponent(0.5)))
+                                    .background(Color.black.opacity(0.5))
                                     .clipShape(.circle)
                             })
                             .buttonStyle(.plain)
@@ -78,7 +83,7 @@ public struct AmityDraftStoryPage: AmityPageView {
                                 } label: {
                                     Image(AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .aspectRatioButtonElement, key: "aspect_ratio_icon", of: String.self) ?? ""))
                                         .frame(width: 32, height: 32)
-                                        .background(Color(UIColor(hex: viewConfig.getConfig(elementId: .aspectRatioButtonElement, key: "background_color", of: String.self) ?? "").withAlphaComponent(0.5)))
+                                        .background(Color.black.opacity(0.5))
                                         .clipShape(.circle)
                                 }
                                 .accessibilityIdentifier(AccessibilityID.Story.AmityDraftStoryPage.aspectRatioButton)
@@ -87,14 +92,14 @@ public struct AmityDraftStoryPage: AmityPageView {
                             
                             Button {
                                 guard viewModel.hyperLinkConfigModel.url.isEmpty else {
-                                    Toast.showToast(style: .warning, message: "Can’t add more than one link to your story.")
+                                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.storyLinkLimitToast.localizedString)
                                     return
                                 }
                                 showHyperLinkSheet = true
                             } label: {
                                 Image(AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .hyperLinkButtonElement, key: "hyperlink_button_icon", of: String.self) ?? ""))
                                     .frame(width: 32, height: 32)
-                                    .background(Color(UIColor(hex: viewConfig.getConfig(elementId: .hyperLinkButtonElement, key: "background_color", of: String.self) ?? "").withAlphaComponent(0.5)))
+                                    .background(Color.black.opacity(0.5))
                                     .clipShape(.circle)
                             }
                             .accessibilityIdentifier(AccessibilityID.Story.AmityDraftStoryPage.hyperLinkButton)
@@ -117,7 +122,7 @@ public struct AmityDraftStoryPage: AmityPageView {
                                     .accessibilityIdentifier(AccessibilityID.Story.AmityDraftStoryPage.hyperlinkTextView)
                             }
                             .frame(height: 40)
-                            .background(Color(UIColor(hex: viewConfig.getConfig(elementId: .hyperLinkElement, key: "background_color", of: String.self) ?? "")).opacity(0.8))
+                            .background(Color(viewConfig.defaultLightTheme.baseColorShade4).opacity(0.8))
                             .clipShape(RoundedRectangle(cornerRadius: 20))
                             .padding(EdgeInsets(top: 0, leading: 24, bottom: 32, trailing: 24))
                             .onTapGesture {
@@ -140,7 +145,7 @@ public struct AmityDraftStoryPage: AmityPageView {
                             
                             do {
                                 try await viewModel.createStory(displayMode: previewDisplayMode)
-                                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Story.createdStorySuccessfully.localizedString)
+                                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.snackbarStoryShared.localizedString)
                             } catch {
                                 Log.add(event: .error, "StoryCreation: Failed - Error \(error)")
                                 Toast.showToast(style: .warning, message: error.localizedDescription)
@@ -158,7 +163,7 @@ public struct AmityDraftStoryPage: AmityPageView {
             AmityHyperLinkConfigComponent(isPresented: $showHyperLinkSheet, data: $viewModel.hyperLinkConfigModel, pageId: id)
         })
         .alert(isPresented: $isAlertShown, content: {
-            Alert(title: Text("Discard story?"), message: Text("The story will be permanently discarded. It cannot be undone."), primaryButton: .cancel(), secondaryButton: .destructive(Text("Discard"), action: {
+            Alert(title: Text(AmityLocalizedStringSet.Story.discardStoryTitle.localizedString), message: Text(AmityLocalizedStringSet.Story.discardStoryMessage.localizedString), primaryButton: .cancel(), secondaryButton: .destructive(Text(AmityLocalizedStringSet.Social.discard.localizedString), action: {
                 host.controller?.navigationController?.popViewController(animated: true)
             }))
         })
@@ -213,18 +218,22 @@ public struct AmityDraftStoryPage: AmityPageView {
     func getShareStoryButtonView() -> some View {
         let shareIcon = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .shareStoryButtonElement, key: "share_icon", of: String.self) ?? "")
         let hideAvatar = viewConfig.getConfig(elementId: .shareStoryButtonElement, key: "hide_avatar", of: Bool.self) ?? false
-        let backgroundColor = Color(UIColor(hex: viewConfig.getConfig(elementId: .shareStoryButtonElement, key: "background_color", of: String.self) ?? ""))
+        let backgroundColor = Color(viewConfig.defaultLightTheme.backgroundColor)
         
         HStack(spacing: 8) {
             if !hideAvatar {
-                AsyncImage(placeholder: AmityIcon.defaultCommunity.getImageResource(), url: viewModel.avatar)
+                AsyncImage(
+                    placeholderView: {
+                        defaultCommunityPlaceholderView(viewConfig: viewConfig, size: 32)
+                        }, url: viewModel.avatar
+                    )
                     .frame(width: 32, height: 32)
                     .clipShape(Circle())
                     .padding(.leading, 4)
                     .accessibilityIdentifier(AccessibilityID.Story.AmityDraftStoryPage.shareStoryButtonAvatar)
             }
             
-            Text("Share Story")
+            Text(AmityLocalizedStringSet.Story.shareStory.localizedString)
                 .applyTextStyle(.body(Color(viewConfig.defaultLightTheme.baseColor)))
             
             Image(shareIcon)
@@ -244,7 +253,7 @@ class AmityDraftStoryPageViewModel: ObservableObject {
     @Published var avatar: URL?
     
     private var cancellable: AnyCancellable?
-    private var communityRepository = AmityCommunityRepository(client: AmityUIKitManagerInternal.shared.client)
+    private var communityRepository = AmityCommunityRepository()
     @Published var hyperLinkConfigModel: HyperLinkModel = HyperLinkModel(url: "", urlName: "")
     
     init(targetId: String, targetType: AmityStoryTargetType, mediaType: AmityStoryMediaType) {
@@ -273,7 +282,7 @@ class AmityDraftStoryPageViewModel: ObservableObject {
                 items = []
             }
             
-            let createOption = AmityImageStoryCreateOptions(targetType: .community, tartgetId: targetId, imageFileURL: imageURL, items: items, imageDisplayMode: storyImageDisplayMode)
+            let createOption = AmityImageStoryCreateOptions(targetType: .community, targetId: targetId, imageFileURL: imageURL, items: items, imageDisplayMode: storyImageDisplayMode)
             
             try await storyManager.createImageStory(in: targetId, createOption: createOption)
             
@@ -287,7 +296,7 @@ class AmityDraftStoryPageViewModel: ObservableObject {
                 items = []
             }
             
-            let createOption = AmityVideoStoryCreateOptions(targetType: .community, tartgetId: targetId, videoFileURL: videoURL, items: items)
+            let createOption = AmityVideoStoryCreateOptions(targetType: .community, targetId: targetId, videoFileURL: videoURL, items: items)
             
             try await storyManager.createVideoStory(in: targetId, createOption: createOption)
         }

@@ -16,6 +16,23 @@ public enum PageId: String {
     
     // MARK: - Chat
     case liveChatPage = "live_chat"
+    case chatHomePage = "chat_home_page"
+    case searchChannelPage = "search_channel_page"
+    case createConversationPage = "create_conversation_page"
+    case selectGroupMemberPage = "select_group_member_page"
+    case createGroupChatPage = "create_group_chat_page"
+    case archivedChatPage = "archived_chat_page"
+    case chatPage = "chat_page"
+    case groupChatPage = "group_chat_page"
+    case groupSettingPage = "group_setting_page"
+    case groupMemberListPage = "group_member_list_page"
+    case addGroupMemberPage = "add_group_member_page"
+    case bannedGroupMemberListPage = "banned_group_member_list_page"
+    case editGroupProfilePage = "edit_group_profile_page"
+    case editGroupNotificationPage = "edit_group_notification_page"
+    case editGroupMemberPermissionPage = "edit_group_member_permission_page"
+    case groupNotificationPreferencePage = "group_notification_preference_page"
+    case notificationPreferencePage = "notification_preference_page"
     
     // MARK: - Social
     case socialHomePage = "social_home_page"
@@ -68,6 +85,14 @@ public enum PageId: String {
     case draftClipPage = "draft_clip_page"
     case clipFeedPage = "clip_feed_page"
     
+    case eventSetupPage = "event_setup_page"
+    case eventTargetSelectionPage = "select_event_target_page"
+    case eventDetailPage = "event_detail_page"
+    case upcomingEventsPage = "upcoming_events_page"
+    case pastEventsPage = "past_events_page"
+    case eventAttendeesPage = "event_attendees_page"
+
+    case visitorUsageLimitPage = "visitor_usage_limit_page"
 }
 
 public enum ComponentId: String {
@@ -75,18 +100,33 @@ public enum ComponentId: String {
     case storyTabComponent = "story_tab_component"
     case hyperLinkConfigComponent = "hyper_link_config_component"
     case commentTrayComponent = "comment_tray_component"
+    // §10.2: Comment owns the composer bar wherever it mounts (post detail,
+    // the comment tray). Web names it the same; without an id iOS could not
+    // ask the gate about it (PDT-5563).
+    case commentComposerBar = "comment_composer_bar"
     
     // MARK: - Chat
     case messageComposer = "message_composer"
     case messageList = "message_list"
     case liveChatHeader = "live_chat_header"
     case reactionList = "reaction_list"
+    case chatHomeTopNavigation = "chat_home_top_navigation"
+    case chatListComponent = "chat_list_component"
+    case groupMemberActionComponent = "group_member_action_component"
+    case conversationChatUserActionComponent = "conversation_chat_user_action_component"
     
     // MARK: - Social
     case socialHomePageTopNavigationComponent = "top_navigation"
     case emptyNewsFeedComponent = "empty_newsfeed"
     case newsFeedComponent = "newsfeed_component"
+    case forYouFeedComponent = "amity_for_you_feed_component"
+    case feedCaughtUpComponent = "amity_feed_caught_up_component"
     case postContentComponent = "post_content"
+    // Ads owned only the story ad. The feed ad and the comment ad scoped
+    // themselves to post_content, so switching Ads off left both on screen and
+    // switching Post off took them with it.
+    case postAd = "post_ad"
+    case commentAd = "comment_ad"
     case globalFeedComponent = "global_feed_component"
     case myCommunitiesComponent = "my_communities"
     case topSearchBarComponent = "top_search_bar"
@@ -122,6 +162,23 @@ public enum ComponentId: String {
     
     case joinRequestContent = "join_request_content"
     case pendingPostListComponent = "pending_post_list"
+    
+    case myEventFeedComponent = "my_event_feed_component"
+    case exploreEventFeedComponent = "explore_event_feed_component"
+    
+    case productTagListBottomsheet = "product_tag_list_bottomsheet"
+    case productTagSelectionBottomsheet = "product_tag_selection_bottomsheet"
+    
+    case manageProductTagList = "manage_product_tag_list"
+
+    // EventDetailPage — §10.2 gives the discussion tab to Post. It had no id,
+    // so Post off left the tab standing on a page Events owns.
+    case eventDiscussion = "event_discussion"
+
+    // Discovery Widget (Social Proof)
+    case discoveryWidgetComponent = "discovery_widget_component"
+    case discoveryWidgetPostCardComponent = "discovery_widget_post_card_component"
+
 }
 
 public enum ElementId: String {
@@ -165,6 +222,10 @@ public enum ElementId: String {
     
     // Reaction
     case messageReactionPicker = "message_reaction_picker"
+    /// The livestream live-reaction overlay and the composer's reaction tap target.
+    /// Reaction reaches six kinds of surface and this was the one with no id at all,
+    /// so no host could switch the overlay off while leaving the stream itself on.
+    case livestreamReaction = "livestream_reaction"
     case messageQuickReaction = "message_quick_reaction"
     
     // MARK: - Social
@@ -173,15 +234,22 @@ public enum ElementId: String {
     case notificationTrayButton = "notification_tray_button"
     case postCreationButton = "post_creation_button"
     case newsFeedButton = "newsfeed_button"
+    case forYouButton = "for_you_button"
+    case followingButton = "following_button"
     case exploreButton = "explore_button"
-    case clipsButton = "clipsfeed_button"
+    case clipsFeedButton = "clipsfeed_button"
+    case clipsButton = "clips_button"
+    case eventsButton = "events_button"
+    /// The top-level Communities tab. Android declares it and iOS did not, so
+    /// Community off left the tab standing with nothing behind it.
+    case communitiesButton = "communities_button"
     case myCommunitiesButton = "my_communities_button"
     
     // EmptyNewsFeed
     case illustration = "illustration"
     case title = "title"
     case description = "description"
-    case exploreCommunittiesButton = "explore_communitties_button"
+    case exploreCommunitiesButton = "explore_communities_button"
     case createCommunityButton = "create_community_button"
     
     // MyCommunities
@@ -223,12 +291,24 @@ public enum ElementId: String {
     // CommunityProfileTab
     case communityFeedTabButton = "community_feed_tab_button"
     case communityPinTabButton = "community_pin_tab_button"
+    // The events and media tabs had no id, so Events off and Post off each left
+    // their tab standing on a page Community owns.
+    case eventButton = "event_button"
+    case communityMediaTabButton = "community_media_tab_button"
+    // Poll's declared surface was the composer and the target picker. The poll
+    // inside a post that already exists had no id, so a customer without Poll
+    // still saw polls and could still vote.
+    case postPoll = "post_poll"
     
     // CreatePostMenu
     case createPostButton = "create_post_button"
     case createStoryButton = "create_story_button"
     case createPollButton = "create_poll_button"
     case createLivestreamButton = "create_livestream_button"
+    case createClipButton = "create_clip_button"
+    case createEventButton = "create_event_button"
+    /// The community page's floating "+", onto its create sheet (PDT-5617).
+    case communityCreatePostButton = "community_create_post_button"
     
     // PostTargetSelectionPage
     case myTimelineAvatar = "my_timeline_avatar"
@@ -291,6 +371,13 @@ public enum ElementId: String {
     
     // UserProfilePage
     case userFeedTabButton = "user_feed_tab_button"
+    // The `…` menu's relationship rows, and the chat sheet's block row. Owned
+    // by userRelationship (module-availability §10.2): without an id the gate
+    // could not reach them, and Manage blocked users stood on a page the
+    // module had already withheld (PDT-5564).
+    case blockUserButton = "block_user_button"
+    case manageBlockedUsersButton = "manage_blocked_users_button"
+    case unfollowUserButton = "unfollow_user_button"
     case userImageFeedTabButton = "user_image_feed_tab_button"
     case userVideoFeedTabButton = "user_video_feed_tab_button"
     
@@ -304,9 +391,6 @@ public enum ElementId: String {
     case userDescription = "user_description"
     case userFollowing = "user_following"
     case userFollower = "user_follower"
-    case userProfileAction = "user_profile_action"
-    case userProfileContent = "user_profile_content"
-    case storyNotificationSetting = "story_notification_setting"
     
     // User Feed, Image Feed, Video Feed
     case emptyUserFeed = "empty_user_feed"
@@ -334,4 +418,32 @@ public enum ElementId: String {
     
     case copyLink = "copy_link"
     case shareLink = "share_link"
+
+    // ProductTagSelection
+    case productTaggingButton = "product_tagging_button"
+    case manageProductTagItem = "manage_product_tag_item"
+    case productTagSelectionHeader = "product_tag_selection_header"
+    case productTagSelectionSearchBar = "product_tag_selection_search_bar"
+    case productTagSelectionItem = "product_tag_selection_item"
+    case productTagEmpty = "product_tag_empty"
+    case productTagNoResult = "product_tag_no_result"
+
+    // ProductTagList
+    case productTagListHeader = "product_tag_list_header"
+    case productTagListItem = "product_tag"
+    // Livestream Pinned Product
+    case livestreamPinnedProduct = "livestream_pinned_product"
+
+    // EventDetailPage — both doors onto a post composer are Post's (§10.2).
+    // "Post event to feed" in the menu and the success sheet's prompt share
+    // one id, as on Web: they open the same page.
+    case createEventPostButton = "create_event_post_button"
+    case eventDiscussionCreatePostButton = "event_discussion_create_post_button"
+
+    case pinnedMessageBanner = "pinned_message_banner"
+    // Livestream Viewer Count
+    case liveViewerCount = "live_viewer_count_element"
+
+    // Discovery Widget (Social Proof)
+    case discoveryWidgetTitle = "discovery_widget_title"
 }

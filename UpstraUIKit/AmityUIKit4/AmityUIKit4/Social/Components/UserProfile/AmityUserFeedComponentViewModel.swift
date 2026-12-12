@@ -28,6 +28,9 @@ class AmityUserFeedComponentViewModel: ObservableObject {
     private var isOwnUser: Bool {
         return AmityUIKitManagerInternal.shared.currentUserId == userId
     }
+
+    /// Feed collection updates must not overwrite the blocked state.
+    private var isBlocked = false
     
     var currentFeedSources: [AmityFeedSource]
     
@@ -37,6 +40,9 @@ class AmityUserFeedComponentViewModel: ObservableObject {
     }
     
     func loadPostFeed(feedSources: [AmityFeedSource]? = nil) {
+        /// A reload starts every carousel at frame 1 rather than restoring where it was
+        PostMediaCarouselPositionStore.shared.reset()
+
         if let feedSources {
             currentFeedSources = feedSources
         }
@@ -44,16 +50,20 @@ class AmityUserFeedComponentViewModel: ObservableObject {
     }
     
     private func loadFollowInfo(feedSources: [AmityFeedSource]) {
+        // The feed waits on follow info only to learn whether it is blocked.
+        // With userRelationship off there is nobody to ask, so load the posts
+        // rather than leave the feed empty forever.
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.userRelationship) else {
+            loadPosts(feedSources: feedSources)
+            return
+        }
         if isOwnUser {
             myFollowInfoObject = userManager.getMyFollowInfo()
             cancellable = myFollowInfoObject?.$snapshot
                 .sink(receiveValue: { [weak self] followInfo in
                     guard let followInfo else { return }
                     let model = AmityFollowInfoModel(followInfo)
-                    self?.emptyFeedState = model.status == .blocked ? .blocked : nil
-                    if model.status != .blocked {
-                        self?.loadPosts(feedSources: feedSources)
-                    }
+                    self?.handleFollowStatus(model.status, feedSources: feedSources)
                 })
         } else {
             userFollowInfoObject = userManager.getFollowInfo(withId: userId)
@@ -66,20 +76,37 @@ class AmityUserFeedComponentViewModel: ObservableObject {
                 
                 if let followInfo = liveObject.snapshot {
                     let model = AmityFollowInfoModel(followInfo)
-                    self.emptyFeedState = model.status == .blocked ? .blocked : nil
-                    if model.status != .blocked {
-                        self.loadPosts(feedSources: feedSources)
-                    }
+                    self.handleFollowStatus(model.status, feedSources: feedSources)
                 }
             })
         }
     }
-    
+
+    private func handleFollowStatus(_ status: AmityFollowStatus?, feedSources: [AmityFeedSource]) {
+        isBlocked = status == .blocked
+
+        guard !isBlocked else {
+            // Stop observing the feed so a late collection update cannot replace the blocked state.
+            token?.invalidate()
+            token = nil
+            userFeedCollection = nil
+            posts.removeAll()
+            emptyFeedState = .blocked
+            return
+        }
+
+        emptyFeedState = nil
+        loadPosts(feedSources: feedSources)
+    }
+
     private func loadPosts(feedSources: [AmityFeedSource]) {
-        userFeedCollection = feedManager.getUserFeed(userId: userId, feedSources: feedSources)
-        token = userFeedCollection?.observe({ [weak self] (collection, changes, error) in
+        // The Android UIKit gates the user profile feeds on POST.
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.post) else { return }
+        userFeedCollection = feedManager.getUserFeed(userId: userId, feedSources: feedSources, dataTypes: AmityUIKitSupportedPostTypes.current)
+        token = userFeedCollection?.observe({ [weak self] (collection, error) in
             if let error {
                 self?.debouner.run {
+                    guard self?.isBlocked == false else { return }
                     self?.posts.removeAll()
                     if AmityError(error: error) == .noUserAccessPermission {
                         self?.emptyFeedState = .private
@@ -87,18 +114,20 @@ class AmityUserFeedComponentViewModel: ObservableObject {
                 }
                 return
             }
-            
+
             self?.debouner.run {
-                guard !collection.allObjects().isEmpty else {
+                guard self?.isBlocked == false else { return }
+
+                guard !collection.snapshots.isEmpty else {
                     self?.posts.removeAll()
                     self?.emptyFeedState = .empty
                     return
                 }
                 
                 self?.emptyFeedState = nil
-                let posts = collection.allObjects()
+                let posts = collection.snapshots
                 
-                self?.posts = posts.filter { !$0.childrenPosts.contains { $0.dataType == "file" || $0.dataType == "audio" || $0.structureType == "mixed" } }
+                self?.posts = posts.filter { !AmityUIKitSupportedPostTypes.hasUnsupportedMedia($0) }
             }
         })
         

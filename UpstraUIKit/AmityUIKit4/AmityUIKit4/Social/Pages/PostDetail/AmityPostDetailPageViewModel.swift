@@ -12,11 +12,13 @@ class AmityPostDetailPageViewModel: ObservableObject {
     private var postId: String = ""
     private var cancellable: AnyCancellable?
     private let postManager = PostManager()
+    private var didReportMeaningfulView = false
     
     @Published var post: AmityPostModel?
     @Published var isPostDeleted = false
     @Published var isLoading = false
     @Published var hasDeletePermission = false
+    @Published var hasDeleteCommentPermission = false
     
     var token: AmityNotificationToken?
     
@@ -38,6 +40,7 @@ class AmityPostDetailPageViewModel: ObservableObject {
     init(post: AmityPost) {
         self.postId = post.postId
         self.post = AmityPostModel(post: post)
+        checkCommentDeletePermission(communityId: post.targetCommunity?.communityId)
                 
         observePost(postId: post.postId)
         
@@ -69,19 +72,33 @@ class AmityPostDetailPageViewModel: ObservableObject {
                 self.post = AmityPostModel(post: snapshot)
                 self.isPostDeleted = snapshot.isDeleted
                 
-                // If the post is mixed media post, display error state
-                if self.post?.dataType == "file" || self.post?.dataType == "audio" || self.post?.structureType == "mixed" {
+                // A post with media this UIKit cannot draw shows the error state
+                if AmityUIKitSupportedPostTypes.hasUnsupportedMedia(snapshot) {
                     self.isPostDeleted = true
                 }
                 
                 if self.post?.isOwner ?? false {
                     self.hasDeletePermission = true
-                } else if let communityId = snapshot.targetCommunity?.communityId {
+                } else {
+                    let communityId = snapshot.targetCommunity?.communityId
                     Task { @MainActor in
-                        self.hasDeletePermission = await CommunityPermissionChecker.hasDeleteCommunityPostPermission(communityId: communityId)
+                        self.hasDeletePermission = await PostPermissionChecker.hasDeletePostPermission(communityId: communityId)
                     }
+                }
+                
+                self.checkCommentDeletePermission(communityId: snapshot.targetCommunity?.communityId)
+
+                if !self.didReportMeaningfulView, !self.isPostDeleted {
+                    self.didReportMeaningfulView = true
+                    self.post?.analytic.markAsMeaningfullyViewed()
                 }
             }
         })
+    }
+    
+    private func checkCommentDeletePermission(communityId: String?) {
+        Task { @MainActor in
+            self.hasDeleteCommentPermission = await CommentPermissionChecker.hasDeleteCommentPermission(communityId: communityId)
+        }
     }
 }

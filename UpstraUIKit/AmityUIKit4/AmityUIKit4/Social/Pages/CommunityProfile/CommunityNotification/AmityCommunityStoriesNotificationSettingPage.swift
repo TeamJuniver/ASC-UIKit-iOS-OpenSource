@@ -70,7 +70,20 @@ public struct AmityCommunityStoriesNotificationSettingPage: AmityPageView {
                 .foregroundColor(Color(viewConfig.theme.baseColor))
                 .frame(width: 24, height: 20)
                 .onTapGesture {
-                    host.controller?.navigationController?.popViewController()
+                    if viewModel.isSettingChanged {
+                        let alert = UIAlertController(title: AmityLocalizedStringSet.Social.eventDetailAlertLeaveWithoutFinishingTitle.localizedString, message: AmityLocalizedStringSet.Social.communityNotificationLeaveAlertMessage.localizedString, preferredStyle: .alert)
+                        let cancelAction = UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .cancel)
+                        let leaveAction = UIAlertAction(title: AmityLocalizedStringSet.Social.leave.localizedString, style: .destructive) { _ in
+                            host.controller?.navigationController?.popViewController()
+                        }
+                        
+                        alert.addAction(cancelAction)
+                        alert.addAction(leaveAction)
+                        
+                        host.controller?.present(alert, animated: true)
+                    } else {
+                        host.controller?.navigationController?.popViewController()
+                    }
                 }
             
             Spacer()
@@ -80,22 +93,24 @@ public struct AmityCommunityStoriesNotificationSettingPage: AmityPageView {
             
             Spacer()
             
-            Text(AmityLocalizedStringSet.General.save.localizedString)
+            Text(AmityLocalizedStringSet.Social.saveButton.localizedString)
                 .applyTextStyle(.title(Color(viewConfig.theme.primaryColor)))
                 .opacity(viewModel.isSettingChanged ? 1.0 : 0.35)
                 .onTapGesture {
                     guard viewModel.isSettingChanged else { return }
-                    viewModel.updateSettings { status, error in
-                        if error != nil {
-                            Toast.showToast(style: .success, message: "Failed to update community profile!")
-                            return
-                        }
-                        
-                        Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityUpdateSuccessToastMessage.localizedString)
-                        if let navigationController = host.controller?.navigationController, navigationController.viewControllers.count > 3 {
-                            navigationController.popToViewController(navigationController.viewControllers[navigationController.viewControllers.count - 4], animated: true)
-                        } else {
-                            host.controller?.navigationController?.popViewController(animated: true)
+                    
+                    Task {
+                        do {
+                            try await viewModel.updateSettings()
+                            
+                            Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communityUpdateSuccessToastMessage.localizedString)
+                            if let navigationController = host.controller?.navigationController, navigationController.viewControllers.count > 3 {
+                                navigationController.popToViewController(navigationController.viewControllers[navigationController.viewControllers.count - 4], animated: true)
+                            } else {
+                                host.controller?.navigationController?.popViewController(animated: true)
+                            }
+                        } catch let error {
+                            Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityProfileUpdateFailedToast.localizedString)
                         }
                     }
                 }
@@ -117,7 +132,9 @@ class AmityCommunityStoriesNotificationSettingPageViewModel: ObservableObject {
     
     init(_ community: AmityCommunity) {
         self.community = community
-        getPostNotificationSettings()
+        Task {
+            await getPostNotificationSettings()
+        }
         
         cancellable = $storyCreationNotificationSetting
             .combineLatest($storyReactionNotificaitonSetting, $storyCommentCreationNotificaitonSetting)
@@ -127,7 +144,7 @@ class AmityCommunityStoriesNotificationSettingPageViewModel: ObservableObject {
     }
     
     
-    func updateSettings(_ completion: @escaping (Bool, AmityError?) -> Void) {
+    func updateSettings() async throws {
         var updatedSetting: [AmityCommunityNotificationEventType : CommunityNotificationSettingOption] = [:]
         updatedSetting[.storyCreated] = storyCreationNotificationSetting
         updatedSetting[.storyReacted] = storyReactionNotificaitonSetting
@@ -135,25 +152,20 @@ class AmityCommunityStoriesNotificationSettingPageViewModel: ObservableObject {
         
         let events = updatedSetting.mapToNotificationEvents()
         
-        notificaitonManager.enableNotificaitonSetting(withId: community.communityId, events: events) { status, error in
-            completion(status, error)
-        }
+        try await notificaitonManager.enableNotificationSetting(withId: community.communityId, events: events)
     }
     
-    func getPostNotificationSettings() {
-        notificaitonManager.getCommunityNotificationSetting(withId: community.communityId) { [weak self] settings, error in
-            if error != nil {
-                self?.orginalSettings = [:]
-                return
-            }
-            
-            if let settings {
-                self?.orginalSettings = settings.mapToSettingOptionMap()
-            }
-            
-            self?.storyCreationNotificationSetting = self?.orginalSettings[.storyCreated] ?? .everyone
-            self?.storyReactionNotificaitonSetting = self?.orginalSettings[.storyReacted] ?? .everyone
-            self?.storyCommentCreationNotificaitonSetting = self?.orginalSettings[.storyCommentCreated] ?? .everyone
+    func getPostNotificationSettings() async {
+        let settings = try? await notificaitonManager.getCommunityNotificationSetting(withId: community.communityId)
+        
+        if let settings {
+            self.orginalSettings = settings.mapToSettingOptionMap()
+        } else {
+            self.orginalSettings = [:]
         }
+        
+        self.storyCreationNotificationSetting = self.orginalSettings[.storyCreated] ?? .everyone
+        self.storyReactionNotificaitonSetting = self.orginalSettings[.storyReacted] ?? .everyone
+        self.storyCommentCreationNotificaitonSetting = self.orginalSettings[.storyCommentCreated] ?? .everyone
     }
 }

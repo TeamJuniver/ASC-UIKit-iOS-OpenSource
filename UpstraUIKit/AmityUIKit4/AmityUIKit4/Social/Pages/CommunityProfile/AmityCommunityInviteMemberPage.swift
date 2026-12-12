@@ -35,7 +35,7 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
             Rectangle()
                 .fill(Color(viewConfig.theme.baseColorShade4))
                 .frame(height: 1)
-                        
+            
             searchUserView
                 .padding(EdgeInsets(top: 24, leading: 16, bottom: 0, trailing: 16))
             
@@ -48,41 +48,18 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                     .frame(height: 1)
             }
             
-            ScrollView {
-                Color.clear.frame(height: 16)
-                
-                LazyVStack(spacing: 16, content: {
-                    if viewModel.loadingStatus == .loading {
-                        ForEach(0..<3, id: \.self) { _ in
-                            UserCellSkeletonView()
-                                .environmentObject(viewConfig)
-                        }
-                    } else if viewModel.loadingStatus == .loaded && viewModel.searchKeyword.count < 3 && viewModel.searchedUsers.isEmpty {
-                        needEnoughCharToSearchView
-                    } else if viewModel.loadingStatus == .loaded && viewModel.searchedUsers.isEmpty {
-                        emptyView
-                    } else {
-                        ForEach(Array(viewModel.searchedUsers.enumerated()), id: \.element.userId) { index, user in
-                            let isSelected = isSelectedUser(user)
-                            
-                            getUserView(user, isSelected: isSelected)
-                                .onTapGesture {
-                                    if isSelected {
-                                        selectedUsers.remove(at: selectedUsers.firstIndex(of: user) ?? 0)
-                                    } else {
-                                        selectedUsers.append(user)
-                                    }
-                                }
-                                .onAppear {
-                                    if index == viewModel.searchedUsers.count - 1 {
-                                        viewModel.loadMoreUsers()
-                                    }
-                                }
-                        }
-                    }
-                })
+            switch listState {
+            case .loading:
+                scrollingList { skeletonRows }
+            case .users:
+                scrollingList { userRows }
+            case .noUsersAvailable:
+                noUsersAvailableView
+            case .needMoreCharacters:
+                needEnoughCharToSearchView
+            case .noResults:
+                emptyView
             }
-            .padding(.leading, 16)
             
             inviteMemberButtonView
                 .padding(.bottom, 10)
@@ -91,7 +68,72 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
         .updateTheme(with: viewConfig)
     }
     
+    private func scrollingList<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            Color.clear.frame(height: 16)
+
+            LazyVStack(spacing: 16, content: content)
+        }
+        .padding(.leading, 16)
+    }
+
+    @ViewBuilder
+    private var skeletonRows: some View {
+        ForEach(0..<3, id: \.self) { _ in
+            UserCellSkeletonView()
+                .environmentObject(viewConfig)
+        }
+    }
+
+    @ViewBuilder
+    private var userRows: some View {
+        ForEach(Array(viewModel.searchedUsers.enumerated()), id: \.element.userId) { index, user in
+            let isSelected = isSelectedUser(user)
+
+            getUserView(user, isSelected: isSelected)
+                .onTapGesture {
+                    if isSelected {
+                        selectedUsers.remove(at: selectedUsers.firstIndex(of: user) ?? 0)
+                    } else {
+                        selectedUsers.append(user)
+                    }
+                }
+                .onAppear {
+                    if index == viewModel.searchedUsers.count - 1 {
+                        viewModel.loadMoreUsers()
+                    }
+                }
+        }
+    }
+
+    private enum ListState {
+        case loading
+        case noUsersAvailable
+        case needMoreCharacters
+        case noResults
+        case users
+    }
+
+    /// Every combination resolves to a state — the previous chain matched none for `.notLoading`
+    /// and fell through to an empty list, which is why the area rendered blank with no explanation.
+    private var listState: ListState {
+        let keyword = viewModel.searchKeyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A 1–2 character search keeps the hint instead of flashing the skeleton.
+        let isShortKeyword = !keyword.isEmpty && keyword.count < 3
+
+        // Results first: a next-page load must keep the list, or the scroll view is rebuilt at the top.
+        if !viewModel.searchedUsers.isEmpty { return .users }
+        if viewModel.loadingStatus == .loading && !isShortKeyword { return .loading }
+        if keyword.isEmpty { return .noUsersAvailable }
+        return isShortKeyword ? .needMoreCharacters : .noResults
+    }
+
     private var navigationBarView: some View {
+        navigationBarContent
+            .keyboardTapOutsideSkip()
+    }
+
+    private var navigationBarContent: some View {
         HStack(spacing: 0) {
             Image(AmityIcon.closeIcon.getImageResource())
                 .renderingMode(.template)
@@ -105,7 +147,7 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
             
             Spacer()
             
-            let title = viewConfig.getText(elementId: .title) ?? ""
+            let title = viewConfig.getText(elementId: .title) ?? AmityLocalizedStringSet.Social.communityInviteMemberTitle.localizedString
             Text(title)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColor)))
             
@@ -118,6 +160,11 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
     
     
     private var searchUserView: some View {
+        searchUserViewBox
+            .keyboardTapOutsideSkip()
+    }
+
+    private var searchUserViewBox: some View {
         HStack(spacing: 8) {
             Image(AmityIcon.searchIcon.getImageResource())
                 .renderingMode(.template)
@@ -126,10 +173,12 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                 .foregroundColor(Color(viewConfig.theme.baseColorShade2))
                 .frame(width: 20, height: 16)
                 .padding(.leading, 12)
+                .accessibilityIdentifier(AccessibilityID.SearchBar.icon)
             
             ZStack(alignment: .trailing) {
-                TextField("Search user", text: $viewModel.searchKeyword)
+                TextField(AmityLocalizedStringSet.Social.searchUserPlaceholder.localizedString, text: $viewModel.searchKeyword)
                     .applyTextStyle(.body(Color(viewConfig.theme.baseColor)))
+                    .accessibilityIdentifier(AccessibilityID.SearchBar.textField)
                 
                 Button(
                     action: {
@@ -179,9 +228,7 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                                 }
                         }
                         
-                        Text(user.displayName)
-                            .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
-                            .lineLimit(1)
+                        UserDisplayNameLabel(name: user.displayName, isBrand: user.isBrand, spacing: 2)
                     }
                     .frame(width: 68)
                 }
@@ -213,7 +260,7 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                 ZStack {
                     Circle()
                         .stroke(lineWidth: 2.0)
-                        .fill(.gray)
+                        .fill(Color(viewConfig.theme.baseColorShade3))
                         .frame(width: 16, height: 16)
                         .isHidden(isSelected)
                     
@@ -238,19 +285,13 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                 .frame(height: 1)
             
             Rectangle()
-                .fill(.blue)
+                .fill(Color(viewConfig.theme.primaryColor).opacity(selectedUsers.isEmpty ? 0.3 : 1))
                 .frame(height: 40)
                 .cornerRadius(4)
                 .overlay (
-                    ZStack {
-                        let btnText = viewConfig.getText(elementId: .inviteButton) ?? ""
-                        Rectangle()
-                            .fill(Color(viewConfig.theme.primaryColor.blend(.shade3)))
-                            .isHidden(!selectedUsers.isEmpty, remove: true)
-                        
-                        Text(btnText)
-                            .applyTextStyle(.bodyBold(.white))
-                    }
+                    Text(viewConfig.getText(elementId: .inviteButton) ?? AmityLocalizedStringSet.Social.communityInviteMemberButton.localizedString)
+                        .applyTextStyle(.bodyBold(.white))
+                        .opacity(selectedUsers.isEmpty ? (viewConfig.currentStyle == .dark ? 0.3 : 1) : 1)
                 )
                 .onTapGesture {
                     guard !selectedUsers.isEmpty else { return }
@@ -269,12 +310,26 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                 .foregroundColor(Color(viewConfig.theme.baseColorShade4))
                 .frame(width: 60, height: 60)
             
-            Text("No results found")
+            Text(AmityLocalizedStringSet.Social.searchNoResultsFound.localizedString)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade3)))
         }
-        .padding(.top, 100)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
+    private var noUsersAvailableView: some View {
+        VStack(spacing: 8) {
+            Image(AmityIcon.listRadioIcon.getImageResource())
+                .renderingMode(.template)
+                .frame(width: 60, height: 60)
+                .foregroundColor(Color(viewConfig.theme.baseColorShade4))
+
+            Text(AmityLocalizedStringSet.Social.noUsersAvailable.localizedString)
+                .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade3)))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private var needEnoughCharToSearchView: some View {
         VStack(spacing: 15) {
             Image(AmityIcon.defaultSearchIcon.getImageResource())
@@ -283,14 +338,14 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
                 .scaledToFit()
                 .foregroundColor(Color(viewConfig.theme.baseColorShade4))
                 .frame(width: 60, height: 60)
-        
-            Text("Start your search by typing at least 3 letters")
+            
+            Text(AmityLocalizedStringSet.Social.startSearchHint.localizedString)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade3)))
                 .multilineTextAlignment(.center)
         }
-        .padding(.top, 100)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-        
+    
     private func isSelectedUser(_ user: AmityUserModel) -> Bool {
         return selectedUsers.contains { $0.userId == user.userId }
     }
@@ -299,17 +354,33 @@ public struct AmityCommunityInviteMemberPage: AmityPageView {
 class AmityCommunityInviteMemberPageViewModel: ObservableObject {
     @Published var searchedUsers: [AmityUserModel] = []
     @Published var searchKeyword: String = ""
-    @Published var loadingStatus: AmityLoadingStatus = .notLoading
+    /// `.loading`, not `.notLoading`: `init` always schedules a search, so the list is pending from
+    /// the moment the page exists and must not read as "no users available" during the debounce.
+    @Published var loadingStatus: AmityLoadingStatus = .loading
     
     private let userManager = UserManager()
     private var userCollection: AmityCollection<AmityUser>?
     private var userCancellable: AnyCancellable?
     private var searchKeywordCancellable: AnyCancellable?
     private var loadingStatusCancellable: AnyCancellable?
+    private var pendingSearchCancellable: AnyCancellable?
     
     init() {
-        searchKeywordCancellable = $searchKeyword
-            .removeDuplicates()
+        let keyword = $searchKeyword.removeDuplicates()
+
+        // The search is pending from the keystroke, not from the debounce, and a late status for
+        // the previous keyword must not settle it as "No results found".
+        pendingSearchCancellable = keyword
+            .dropFirst()
+            .sink(receiveValue: { [weak self] _ in
+                // Drop the previous keyword's results so the list shows the skeleton, not stale users.
+                self?.userCancellable = nil
+                self?.searchedUsers = []
+                self?.loadingStatusCancellable = nil
+                self?.loadingStatus = .loading
+            })
+
+        searchKeywordCancellable = keyword
             .debounce(for: 0.5, scheduler: DispatchQueue.main)
             .sink(receiveValue: { [weak self] value in
                 guard let self else { return }
@@ -327,7 +398,9 @@ class AmityCommunityInviteMemberPageViewModel: ObservableObject {
                 self?.searchedUsers = users.map { AmityUserModel(user: $0) }
             })
         
+        // A new collection reports `.notLoading` until its first request starts.
         loadingStatusCancellable = userCollection?.$loadingStatus
+            .drop(while: { $0 != .loading })
             .sink(receiveValue: { [weak self] status in
                 self?.loadingStatus = status
             })

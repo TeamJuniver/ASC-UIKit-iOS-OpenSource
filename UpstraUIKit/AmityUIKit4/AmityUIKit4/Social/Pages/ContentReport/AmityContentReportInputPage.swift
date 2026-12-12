@@ -55,9 +55,10 @@ struct AmityContentReportInputPage: View {
                             .dividerColor(viewConfig.theme.baseColorShade4)
                             .titleTextColor(viewConfig.theme.baseColor)
                             .infoTextColor(viewConfig.theme.baseColorShade2)
-                            .textFieldTextColor(viewConfig.theme.baseColorShade2)
+                            .textFieldTextColor(viewConfig.theme.baseColor)
                             .padding(.top, 24)
                             .padding([.horizontal, .bottom], 16)
+                            .focused()
                         
                         Spacer()
                         
@@ -65,17 +66,17 @@ struct AmityContentReportInputPage: View {
                         
                         Button(AmityLocalizedStringSet.Social.reportPageSubmitButton.localizedString) {
                             Task { @MainActor in
-                                try await viewModel.flagContent(reason: .others(text))
+                                try await viewModel.flagContent(reason: .others, detail: text)
                                 
                                 if viewModel.submissionState == .success {
                                     self.host.controller?.dismiss(animated: true)
                                     
-                                    let toastMessage = AmityLocalizedStringSet.Social.reportReasonSuccessToastMessage.localized(arguments: viewModel.type.description.capitalized)
-                                    Toast.showToast(style: .success, message: toastMessage)
+                                    let toastMessage = AmityLocalizedStringSet.Social.reportReasonSuccessToastMessage.localized(arguments: viewModel.type.description)
+                                    viewModel.showResultToast(style: .success, message: toastMessage)
                                 }
                             }
                         }
-                        .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig))
+                        .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig, backgroundColor: viewConfig.theme.primaryColor))
                         .disabled(viewModel.submissionState == .submitting)
                         .padding(16)
                     }

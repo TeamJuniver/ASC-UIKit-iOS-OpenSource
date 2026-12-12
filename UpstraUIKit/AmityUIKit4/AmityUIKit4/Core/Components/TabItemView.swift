@@ -30,7 +30,7 @@ struct TabItemView: View {
                 
                 // Underline
                 if currentTab == tabItem.index {
-                    Color(viewConfig.theme.highlightColor)
+                    Color(viewConfig.theme.primaryColor)
                         .frame(height: 2)
                         .matchedGeometryEffect(id: "underline",
                                                in: namespace,
@@ -39,6 +39,7 @@ struct TabItemView: View {
                     Color.clear.frame(height: 2)
                 }
             }
+            .contentShape(Rectangle())
             .animation(.easeInOut(duration: 0.1), value: self.currentTab)
         }
         .buttonStyle(.plain)

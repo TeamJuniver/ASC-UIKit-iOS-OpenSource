@@ -26,14 +26,15 @@ public struct AmityNotificationTrayPage: AmityPageView {
     
     public var body: some View {
         VStack(spacing: 0) {
-            AmityNavigationBar(title: AmityLocalizedStringSet.Social.notificationTrayTitle.localizedString, showBackButton: true)
+            AmityNavigationBar(title: AmityLocalizedStringSet.Social.communityNotificationSettingPageTitle.localizedString, showBackButton: true)
             
             ZStack {
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        
-                        AmityInvitationSection(viewModel: invitaionSectionViewModel)
-                            .visibleWhen(invitaionSectionViewModel.loadingStatus != .loading && !viewModel.isLoading && !invitaionSectionViewModel.invitations.isEmpty)
+
+                        if invitaionSectionViewModel.loadingStatus != .loading && !viewModel.isLoading && !invitaionSectionViewModel.invitations.isEmpty {
+                            AmityInvitationSection(viewModel: invitaionSectionViewModel)
+                        }
                         
                         ForEach(viewModel.sections) { section in
                             NotificationTraySectionTitle(title: section.title)
@@ -92,11 +93,25 @@ public struct AmityNotificationTrayPage: AmityPageView {
                 AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToPostDetailPage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: idInfo.postId, commentId: nil, parentCommentId: nil, communityId: nil, userId: nil))
             }
         case .comment, .reply, .reaction, .mention:
-            AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToPostDetailPage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: idInfo.postId, commentId: idInfo.commentId, parentCommentId: idInfo.parentId, communityId: nil, userId: nil))
+            AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToPostDetailPage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: idInfo.postId, commentId: idInfo.latestCommentId ?? idInfo.commentId, parentCommentId: idInfo.parentId, rootCommentId: idInfo.rootCommentId, communityId: nil, userId: nil))
         case .joinRequest:
             AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToCommunityProfilePage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: nil, commentId: nil, parentCommentId: nil, communityId: idInfo.communityId, userId: nil))
         case .follow:
             AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToUserProfilePage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: nil, commentId: nil, parentCommentId: nil, communityId: nil, userId: idInfo.userId))
+        case .event:
+            AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToEventDetailPage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: idInfo.postId, commentId: nil, parentCommentId: nil, communityId: idInfo.communityId, userId: idInfo.userId, eventId: idInfo.eventId))
+        case .invitation:
+            guard item.targetType == .room else { return }
+            AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToLiveStreamPage(
+                context: AmityNotificationTrayPageBehavior.Context(page: self,
+                                                                   postId: idInfo.postId,
+                                                                   commentId: nil,
+                                                                   parentCommentId: nil,
+                                                                   communityId: nil,
+                                                                   userId: nil,
+                                                                   roomId: idInfo.roomId))
+        case .user:
+            AmityUIKit4Manager.behaviour.notificationTrayPageBehavior.goToEditProfilePage(context: AmityNotificationTrayPageBehavior.Context(page: self, postId: nil, commentId: nil, parentCommentId: nil, communityId: nil, userId: nil))
         }
     }
     
@@ -104,8 +119,10 @@ public struct AmityNotificationTrayPage: AmityPageView {
     var emptyNotificationState: some View {
         VStack {
             Image(AmityIcon.emptyNotificationList.imageResource)
+                .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
+                .foregroundColor(Color(viewConfig.theme.baseColorShade4))
                 .frame(width: 60, height: 60)
             
             Text(AmityLocalizedStringSet.Social.notificationTrayEmptyStateTitle.localizedString)
@@ -121,7 +138,7 @@ public struct AmityNotificationTrayPage: AmityPageView {
                 .scaledToFit()
                 .frame(width: 60, height: 60)
             
-            Text(AmityLocalizedStringSet.General.noInternetConnection.localizedString)
+            Text(AmityLocalizedStringSet.Social.noInternetConnection.localizedString)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade3)))
         }
     }

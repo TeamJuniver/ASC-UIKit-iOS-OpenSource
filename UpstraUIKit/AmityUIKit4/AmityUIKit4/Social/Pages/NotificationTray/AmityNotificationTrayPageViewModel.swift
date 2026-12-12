@@ -19,9 +19,7 @@ class AmityNotificationTrayPageViewModel: ObservableObject {
     private var collection: AmityCollection<AmityNotificationTrayItem>?
     
     var token: AmityNotificationToken?
-    
-    private let parser = NotificationParser()
-    
+        
     init() {
         fetchNotifications()
     }
@@ -32,7 +30,7 @@ class AmityNotificationTrayPageViewModel: ObservableObject {
         isLoading = true
         
         collection = trayManager.getNotificationTrayItems()
-        token = collection?.observe { [weak self] liveCollection, _, error in
+        token = collection?.observe { [weak self] liveCollection, error in
             guard let self else { return }
             
             if let error {
@@ -43,7 +41,7 @@ class AmityNotificationTrayPageViewModel: ObservableObject {
                 if error.isAmityErrorCode(.unknown) {
                     return
                 } else {
-                    Toast.showToast(style: .warning, message: "Oops, something went wrong")
+                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.notificationTrayGenericErrorToast.localizedString)
                 }
                 
                 return
@@ -64,11 +62,11 @@ class AmityNotificationTrayPageViewModel: ObservableObject {
             
             var finalSections: [NotificationSection] = []
             if !recentItemBucket.isEmpty {
-                finalSections.append(NotificationSection(title: "Recent", notifications: recentItemBucket))
+                finalSections.append(NotificationSection(title: AmityLocalizedStringSet.Social.notificationTrayRecentTitle.localizedString, notifications: recentItemBucket))
             }
             
             if !oldItemBucket.isEmpty {
-                finalSections.append(NotificationSection(title: "Older", notifications: oldItemBucket))
+                finalSections.append(NotificationSection(title: AmityLocalizedStringSet.Social.notificationTrayOlderTitle.localizedString, notifications: oldItemBucket))
             }
             
             self.sections = finalSections
@@ -95,7 +93,9 @@ class AmityNotificationTrayPageViewModel: ObservableObject {
 }
 
 struct NotificationSection: Identifiable {
-    let id: UUID = UUID()
+    var id: String {
+        return title
+    }
     let title: String
     let notifications: [NotificationItem]
 }
@@ -111,6 +111,11 @@ struct NotificationItem: Identifiable {
         case reactionOnPost = "reaction_on_post"
         case reactionOnReply = "reaction_on_reply"
         case respondOnJoinRequest = "respond_on_join_request"
+        case eventStarted = "event_started"
+        case eventReminder = "event_reminder"
+        case eventCreated = "event_created"
+        case inviteRoomCoHost = "room_cohost_invite"
+        case userProfileReset = "user_profile_reset"
         case none = ""
     }
     
@@ -123,11 +128,15 @@ struct NotificationItem: Identifiable {
         case reply
         case follow
         case joinRequest = "join_request"
+        case event
+        case invitation
+        case user
     }
     
     enum TargetType: String {
         case user
         case community
+        case room
     }
     
     let id: String
@@ -140,6 +149,7 @@ struct NotificationItem: Identifiable {
     let lastSeenAt: Date?
     let lastOccurredAt: Date?
     let actionType: ActionType
+    let targetId: String
     let targetType: TargetType
     let trayItemCategory: ItemCategory
     let object: AmityNotificationTrayItem
@@ -148,6 +158,9 @@ struct NotificationItem: Identifiable {
     let referenceId: String
     let referenceType: String
     let parentId: String?
+    let rootId: String?
+    let latestCommentId: String?
+    let event: AmityEvent?
 
     init(model: AmityNotificationTrayItem) {
         self.id = model.notificationId
@@ -162,18 +175,47 @@ struct NotificationItem: Identifiable {
         self.lastSeenAt = model.lastSeenAt
         self.lastOccurredAt = model.lastOccurredAt
         self.actionType = ActionType(rawValue: model.actionType) ?? .post
+        self.targetId = model.targetId
         self.targetType = TargetType(rawValue: model.targetType) ?? .user
         self.trayItemCategory = ItemCategory(rawValue: model.trayItemCategory) ?? .none
         self.actionReferenceId = model.actionReferenceId
         self.referenceId = model.referenceId
         self.referenceType = model.referenceType
         self.parentId = model.parentId
+        self.rootId = model.rootId
+        self.latestCommentId = model.latestCommentId
         self.object = model
+        self.event = model.event
     }
     
+    /// The user whose avatar should be shown for this tray item.
+    ///
+    /// The displayed text is built from the template's `{{userId:...}}` placeholders,
+    /// so the *first named actor* is the first user-type placeholder in `data`.
+    /// `model.users` is a separate array that is NOT guaranteed to be in the same
+    /// order (and may include actors that aren't named first), so using
+    /// `users.first` can show a different user's avatar than the one named in the
+    /// text. Resolve by matching the placeholder's userId instead, falling back to
+    /// `users.first` only when no match is available.
+    var avatarUser: AmityUserModel? {
+        if let firstUserId = data.first(where: { $0.type == "user" })?.id,
+           let matched = users.first(where: { $0.userId == firstUserId }) {
+            return matched
+        }
+        return users.first
+    }
+
     @available(iOS 15, *)
     func getHighlightedText() -> AttributedString {
-        let highlightValues = data.map { ($0.text, $0.range)}
+        var highlightValues = data.map { ($0.text, $0.range)}
+        
+        if trayItemCategory == .userProfileReset {
+            let textToHighlight = "Your profile information was reset"
+            if let range = text.range(of: textToHighlight) {
+                highlightValues.append((textToHighlight, NSRange(range, in: text)))
+            }
+        }
+        
         return TextHighlighter.highlightTexts(texts: highlightValues, in: AttributedString(text), attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .semibold)])
     }
     
@@ -187,7 +229,11 @@ struct NotificationItem: Identifiable {
         var postId: String?
         var commentId: String?
         var parentId: String?
+        var rootCommentId: String?
+        var latestCommentId: String?
         var userId: String?
+        var eventId: String?
+        var roomId: String?
         
         init(item: NotificationItem) {
             switch item.actionType {
@@ -223,9 +269,23 @@ struct NotificationItem: Identifiable {
                 break
             case .follow:
                 userId = item.users.first?.userId
+            case .event:
+                eventId = item.actionReferenceId
+            case .invitation:
+                if item.targetType == .room {
+                    roomId = item.targetId
+                }
+            case .user:
+                break
             }
             
             parentId = item.parentId
+            
+            // NEW v4: Forward rootId and latestCommentId for L2 scoped render & highlight.
+            // rootCommentId = L0 root comment ID; latestCommentId = highlight target bubble.
+            rootCommentId = item.rootId
+            latestCommentId = item.latestCommentId
+            
             communityId = item.targetType == .community ? item.object.targetId : nil
         }
     }
@@ -250,6 +310,7 @@ extension AmityNotificationTrayItem {
           Reference Type: \(referenceType)
           Action Reference Id: \(actionReferenceId)
           Parent Id: \(parentId)
+          Root Id: \(rootId)
           Text: \(text)
           Template: \(templatedText)
           """

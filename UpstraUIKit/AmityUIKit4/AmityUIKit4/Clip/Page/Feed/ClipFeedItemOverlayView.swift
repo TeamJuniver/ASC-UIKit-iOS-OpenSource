@@ -21,15 +21,14 @@ struct ClipFeedItemOverlayView: View {
     
     @EnvironmentObject var viewConfig: AmityViewConfigController
     @EnvironmentObject var host: AmitySwiftUIHostWrapper
+    @Environment(\.colorScheme) private var colorScheme
     
     let post: AmityPostModel
     let isInteractionEnabled: Bool
     @StateObject var playerController: AmityMediaPlayerController
     @StateObject var viewModel: ClipFeedOverlayViewModel
     let onTapAction: ((ClipFeedAction) -> Void)?
-    
-    @State private var expandableTextHeight: CGFloat = 0.0
-    
+
     init(post: AmityPostModel, playerController: AmityMediaPlayerController, isInteractionEnabled: Bool, onTapAction: ((ClipFeedAction) -> Void)?) {
         self.post = post
         self.isInteractionEnabled = isInteractionEnabled
@@ -41,6 +40,11 @@ struct ClipFeedItemOverlayView: View {
     @State private var sliderValue: Double = 0
     @State private var showMoreOption: Bool = false
     @State private var showShareSheet: Bool = false
+
+    /// Posts outside a community (e.g. user feed) carry no membership requirement.
+    private var canInteractWithPost: Bool {
+        post.targetCommunity?.isJoined ?? true
+    }
     
     @State private var postContentLineLimit = 3
     @State private var isPostContentExpanded = false
@@ -97,56 +101,58 @@ struct ClipFeedItemOverlayView: View {
                                     .foregroundColor(.white)
                                     .tapAndDragSimutaneousGesture(longPressSensitivity: 150, tapAction: {
                                         AmityUserAction.perform(host: host) {
-                                            var canUpdateReaction = true
-                                            
-                                            if let targetCommunity = post.targetCommunity, !targetCommunity.isJoined {
-                                                canUpdateReaction = false
+                                            guard canInteractWithPost else {
+                                                Toast.showToast(style: .info, message: AmityLocalizedStringSet.Social.clipJoinCommunityToast.localizedString)
+                                                return
                                             }
                                             
-                                            if canUpdateReaction {
-                                                Task { @MainActor in
-                                                    do {
-                                                        if let myReaction = viewModel.myReaction {
-                                                            try await viewModel.removeReaction(id: post.postId, name: myReaction.name)
-                                                        } else {
-                                                            try await viewModel.addReaction(id: post.postId)
-                                                        }
-                                                    } catch let error {
-                                                        // Clip Deleted
-                                                        if error.isAmityErrorCode(.itemNotFound) {
-                                                            // Stop playing
-                                                            playerController.pause()
-                                                            
-                                                            viewModel.localIsClipDeleted = true
-                                                            
-                                                            // Forcefully update the cache
-                                                            viewModel.updatePostCache(postId: post.postId)
-                                                        }
+                                            Task { @MainActor in
+                                                do {
+                                                    if let myReaction = viewModel.myReaction {
+                                                        try await viewModel.removeReaction(id: post.postId, name: myReaction.name)
+                                                    } else {
+                                                        try await viewModel.addReaction(id: post.postId)
+                                                    }
+                                                } catch let error {
+                                                    // Clip Deleted
+                                                    if error.isAmityErrorCode(.itemNotFound) {
+                                                        viewModel.localIsClipDeleted = true
                                                     }
                                                 }
-                                                
-                                                /// Send didPostReacted event to update global feed data source
-                                                /// This event is observed in PostFeedViewModel
-                                                NotificationCenter.default.post(name: .didPostReacted, object: post.object)
-                                            } else {
-                                                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.nonMemberReactPostMessage.localizedString)
+
+                                                // The post owner and admins can still react to a deleted post,
+                                                // so the reaction call alone can't tell us the clip is gone.
+                                                viewModel.updatePostCache(postId: post.postId)
                                             }
+                                            
+                                            /// Send didPostReacted event to update global feed data source
+                                            /// This event is observed in PostFeedViewModel
+                                            NotificationCenter.default.post(name: .didPostReacted, object: post.object)
                                         }
                                     }, longPressAction: {
                                         ImpactFeedbackGenerator.impactFeedback(style: .heavy)
                                         
                                         AmityUserAction.perform(host: host) {
+                                            guard canInteractWithPost else {
+                                                Toast.showToast(style: .info, message: AmityLocalizedStringSet.Social.clipJoinCommunityToast.localizedString)
+                                                return
+                                            }
+                                            
                                             let frame = CGRect(origin: CGPoint(x: viewModel.reactionBarFrame.origin.x + 16, y: viewModel.reactionBarFrame.origin.y), size: viewModel.reactionBarFrame.size)
                                             let reactionPickerViewModel = AmitySocialReactionPickerViewModel(referenceType: .post, referenceId: post.postId, currentReaction: viewModel.myReaction?.name, onReactionAdded: { name in
                                                 viewModel.updateLocalDataOnReactionAdded(name)
+                                                viewModel.updatePostCache(postId: post.postId)
                                             }, onReactionRemoved: { name in
                                                 viewModel.updateLocalDataOnReactionRemoved()
+                                                viewModel.updatePostCache(postId: post.postId)
                                             })
                                             AmitySocialReactionPickerOverlay.shared.show(frame: frame, viewModel: reactionPickerViewModel, alignRight: true)
                                         }
                                     }, dragChangedAction: { point in
+                                        guard canInteractWithPost else { return }
                                         AmitySocialReactionPickerOverlay.shared.checkHoveredReactionOnDrag(at: point)
                                     }, dragEndedAction: { point in
+                                        guard canInteractWithPost else { return }
                                         AmitySocialReactionPickerOverlay.shared.addHoveredReactionDragEnded(at: point)
                                     })
                                 
@@ -171,6 +177,9 @@ struct ClipFeedItemOverlayView: View {
                                     .foregroundColor(.white)
                             }
                             .padding(.bottom, 24)
+                            // Comment owns the button and its count; it is the
+                            // only door into the comment tray from a clip.
+                            .isHidden(viewConfig.isHidden(elementId: .commentButton))
                         }
                         
                         // Mute/Unmute button
@@ -258,9 +267,14 @@ struct ClipFeedItemOverlayView: View {
             }
             .visibleWhen(post.isDeleted || viewModel.localIsClipDeleted)
         }
+        .onChange(of: viewModel.localIsClipDeleted) { isDeleted in
+            if isDeleted {
+                playerController.pause()
+            }
+        }
         .bottomSheet(isShowing: $showMoreOption, height: .contentSize, backgroundColor: Color(viewConfig.theme.backgroundColor)) {
             VStack(spacing: 0) {
-                BottomSheetItemView(icon: AmityIcon.viewPostIcon.imageResource, text: "View post")
+                BottomSheetItemView(icon: AmityIcon.viewPostIcon.imageResource, text: AmityLocalizedStringSet.Social.socialViewPost.localizedString)
                     .onTapGesture {
                         playerController.pause()
                         
@@ -288,7 +302,7 @@ struct ClipFeedItemOverlayView: View {
         let copyLinkConfig = viewConfig.forElement(.copyLink)
         let shareLinkConfig = viewConfig.forElement(.shareLink)
         
-        BottomSheetItemView(icon: AmityIcon.copyLinkIcon.imageResource, text: copyLinkConfig.text ?? "")
+        BottomSheetItemView(icon: AmityIcon.copyLinkIcon.imageResource, text: copyLinkConfig.text ?? AmityLocalizedStringSet.Social.socialCopyClipLink.localizedString)
             .onTapGesture {
                 showMoreOption.toggle()
                 
@@ -296,11 +310,11 @@ struct ClipFeedItemOverlayView: View {
                 UIPasteboard.general.string = profileLink
                 
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    Toast.showToast(style: .success, message: "Link copied")
+                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.eventInfoLinkCopied.localizedString)
                 }
             }
         
-        BottomSheetItemView(icon: AmityIcon.shareToIcon.imageResource, text: shareLinkConfig.text ?? "")
+        BottomSheetItemView(icon: AmityIcon.shareToIcon.imageResource, text: shareLinkConfig.text ?? AmityLocalizedStringSet.Social.socialShareTo.localizedString)
             .onTapGesture {
                 showMoreOption.toggle()
                 
@@ -338,26 +352,19 @@ extension ClipFeedItemOverlayView {
     var postContent: some View {
         if !post.text.isEmpty {
             if isPostContentExpanded {
-                let scrollableThreshold = UIScreen.main.bounds.height * 0.4
-                let shouldMakeContentScrollable = expandableTextHeight >= scrollableThreshold
-
-                if shouldMakeContentScrollable {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Spacer(minLength: 0)
-                            
-                            postExpandableContent
-                        }
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Spacer(minLength: 0)
+                        postExpandableContent
                     }
-                    .frame(height: UIScreen.main.bounds.height * 0.4)
-                } else {
-                    postExpandableContent
+                    .frame(minHeight: UIScreen.main.bounds.height * 0.4, alignment: .bottom)
                 }
-                
+                .frame(height: UIScreen.main.bounds.height * 0.4)
+
                 Button {
                     togglePostContentExpantion()
                 } label: {
-                    Text("See less")
+                    Text(AmityLocalizedStringSet.Social.seeLess.localizedString)
                         .applyTextStyle(.bodyBold(.white))
                 }
                 .padding(.top, 12)
@@ -391,7 +398,7 @@ extension ClipFeedItemOverlayView {
                         .padding(.horizontal, 4)
                         .layoutPriority(2)
                     
-                    Text("\(post.timestamp)\(post.isEdited ? " (edited)" : "")")
+                    Text("\(post.timestamp)\(post.isEdited ? " \(AmityLocalizedStringSet.Comment.editedText.localizedString)" : "")")
                         .applyTextStyle(.caption(Color.white))
                         .isHidden(viewConfig.isHidden(elementId: .timestamp))
                         .accessibilityIdentifier(AccessibilityID.Social.PostContent.timestamp)
@@ -401,19 +408,10 @@ extension ClipFeedItemOverlayView {
                 // Moderator Badge
                 if post.isModerator {
                     let elementConfig = viewConfig.forElement(.moderatorBadge, pageId: nil, componentId: .postContentComponent)
-                    HStack(spacing: 3) {
-                        Image(AmityIcon.getImageResource(named: elementConfig.icon ?? "moderatorBadgeIcon"))
-                            .resizable()
-                            .frame(width: 12, height: 12)
-                            .padding(.leading, 6)
-                        Text(elementConfig.text ?? "Moderator")
-                            .applyTextStyle(.captionSmall(Color(viewConfig.theme.primaryColor)))
-                            .padding(.trailing, 6)
-                    }
-                    .frame(height: 20)
-                    .background(Color(viewConfig.theme.primaryColor.blend(.shade3)))
-                    .clipShape(RoundedCorner(radius: 10))
-                    .accessibilityIdentifier(AccessibilityID.Social.PostContent.moderatorBadge)
+                    AmityModeratorLabelBadge(viewConfig: viewConfig,
+                                             icon: AmityIcon.getImageResource(named: elementConfig.icon ?? "moderatorBadgeIcon"),
+                                             title: elementConfig.text)
+                        .accessibilityIdentifier(AccessibilityID.Social.PostContent.moderatorBadge)
                 }
             }
             
@@ -425,16 +423,16 @@ extension ClipFeedItemOverlayView {
     private var postExpandableContent: some View {
         ExpandableText(post.text, defaultAction: {
             togglePostContentExpantion()
-        }, metadata: post.metadata, mentionees: post.mentionees, onTapMentionee: { userId in
+        }, metadata: post.metadata, mentionees: post.mentionees, links: post.links, onTapMentionee: { userId in
             // We do not support expanding text in this view, so we redirect to post detail page
             onTapAction?(.userProfile(userId: userId))
         })
         .lineLimit(postContentLineLimit)
-        .moreButtonText("...See more")
+        .moreButtonText(AmityLocalizedStringSet.Social.expandableTextSeeMore.localizedString)
         .font(AmityTextStyle.body(.clear).getFont())
         .foregroundColor(Color.white)
         .attributedColor(UIColor.white)
-        .hashtagColor(viewConfig.theme.primaryColor)
+        .hashtagColor(UIColor.defaultHashtagColor(viewConfig: viewConfig, colorScheme: colorScheme))
         .moreButtonColor(Color.white)
         .moreButtonFont(AmityTextStyle.bodyBold(.white).getFont())
         .expandAnimation(.easeOut(duration: 0.25))
@@ -442,9 +440,6 @@ extension ClipFeedItemOverlayView {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onTapGesture {
             togglePostContentExpantion()
-        }
-        .readSize { size in
-            expandableTextHeight = size.height
         }
     }
     
@@ -545,12 +540,17 @@ class ClipFeedOverlayViewModel: ObservableObject {
     // If your navigation stack / action is
     // Posts Feed - Clip Feed - Post Detail - Clip Feed - Delete Post
     // You may want to update the post cache when post is deleted so that previous stack can reflect the value and show deleted state.
-    // So we forcefully update the cache.
+    // So we forcefully update the cache. The fresh post also tells us if the clip was deleted.
+    // getPost(withId:) returns the cached post until its TTL expires, so query by id, which always hits the server.
     func updatePostCache(postId: String) {
-        token = postManager.getPost(withId: postId).observe({ [weak self] liveObject, error in
-            
-            guard liveObject.dataStatus == .fresh || liveObject.dataStatus == .error else { return }
-            
+        token = postManager.getPosts(ids: [postId]).observe({ [weak self] liveCollection, error in
+
+            guard liveCollection.dataStatus == .fresh || error != nil else { return }
+
+            if liveCollection.snapshots.first(where: { $0.postId == postId })?.isDeleted == true {
+                self?.localIsClipDeleted = true
+            }
+
             self?.token?.invalidate()
         })
     }

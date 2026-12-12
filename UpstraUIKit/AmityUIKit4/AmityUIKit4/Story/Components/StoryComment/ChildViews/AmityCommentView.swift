@@ -25,7 +25,12 @@ enum PostTargetMembershipStatus {
 
 public enum AmityCommentButtonActionType {
     case react(AmityCommentModel)
-    case reply(AmityCommentModel)
+    /// - Parameters:
+    ///   - comment: The comment the user tapped Reply on.
+    ///   - resolvedParentId: The `parentId` to use when creating the new comment.
+    ///     For L0/L1 targets this is `comment.commentId`.
+    ///     For L2 targets this is `comment.parentId` (L1 ancestor — flat model).
+    case reply(AmityCommentModel, resolvedParentId: String?)
     case meatball(AmityCommentModel)
     case userProfile(String)
 }
@@ -34,6 +39,7 @@ public typealias AmityCommentButtonAction = (AmityCommentButtonActionType) -> Vo
 
 public struct AmityCommentView: View {
     @EnvironmentObject public var host: AmitySwiftUIHostWrapper
+    @Environment(\.colorScheme) private var colorScheme
     
     private let commentManager: CommentManager = CommentManager()
     
@@ -43,8 +49,26 @@ public struct AmityCommentView: View {
     let hideButtonView: Bool
     let seeMoreLineLimit: Int
     let commentButtonAction: AmityCommentButtonAction
+    /// Pre-resolved `parentId` to use when creating a reply to this comment.
+    /// Nil means fall back to `comment.commentId` (correct for L0 and L1 targets).
+    /// Set to `comment.parentId` for L2 targets so all nested replies are
+    /// flattened under the L1 ancestor.
+    private let replyParentId: String?
+    /// When `true`, a vertical line is drawn beneath the avatar to indicate
+    /// this L1 comment has child replies below it (matches Figma "Nested line" design).
+    private let showChildLine: Bool
+    /// Optional override for the bubble background color (e.g. highlight on navigation from mention_in_reply).
+    private let highlightColor: Color?
     @State var showSheet: Bool = false
     @State var showReactionSheet: Bool = false
+
+    /// Reaction can be switched off while Comment stays on — it needs only one of
+    /// post, comment, chat or story. The chip and the react control on a comment
+    /// carried no gate of their own, so switching Reaction off removed the Like
+    /// on the post and left every comment showing both.
+    private var reactionEnabled: Bool {
+        AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.reaction)
+    }
     
     @EnvironmentObject var viewConfig: AmityViewConfigController
     @EnvironmentObject var commentCoreViewModel: CommentCoreViewModel
@@ -55,6 +79,9 @@ public struct AmityCommentView: View {
                 hideMeatballButton: Bool = false,
                 hideButtonView: Bool = false,
                 seeMoreLineLimit: Int = 8,
+                replyParentId: String? = nil,
+                showChildLine: Bool = false,
+                highlightColor: Color? = nil,
                 commentButtonAction: @escaping AmityCommentButtonAction) {
         self.comment = comment
         self.hideReplyButton = hideReplyButton
@@ -62,18 +89,31 @@ public struct AmityCommentView: View {
         self.hideButtonView = hideButtonView
         self.commentButtonAction = commentButtonAction
         self.seeMoreLineLimit = seeMoreLineLimit
+        self.replyParentId = replyParentId
+        self.showChildLine = showChildLine
+        self.highlightColor = highlightColor
     }
     
     public var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            AmityUserProfileImageView(displayName: comment.displayName, avatarURL: URL(string: comment.avatarURL))
-                .frame(width: 32, height: 32)
-                .clipShape(.circle)
-                .padding(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 8))
-                .onTapGesture {
-                    commentButtonAction(.userProfile(comment.userId))
+            VStack(spacing: 0) {
+                AmityUserProfileImageView(displayName: comment.displayName, avatarURL: URL(string: comment.avatarURL))
+                    .frame(width: 32, height: 32)
+                    .clipShape(.circle)
+                    .onTapGesture {
+                        commentButtonAction(.userProfile(comment.userId))
+                    }
+                    .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.avatarImageView)
+
+                if showChildLine {
+                    Capsule()
+                        .fill(Color(viewConfig.theme.baseColorShade4))
+                        .frame(width: 2)
+                        .frame(maxHeight: .infinity)
+                        .padding(.top, 8)
                 }
-                .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.avatarImageView)
+            }
+            .padding(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 8))
             
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
@@ -102,24 +142,29 @@ public struct AmityCommentView: View {
                                 .isHidden(!comment.isModerator)
                                 .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.badgeImageView)
                             
-                            ExpandableText(comment.text, metadata: comment.metadata, mentionees: comment.mentionees, onTapMentionee: { userId in
+                            ExpandableText(comment.text,
+                                           metadata: comment.metadata,
+                                           mentionees: comment.mentionees,
+                                           links: comment.links,
+                                           fadeTruncatedText: false,
+                                           onTapMentionee: { userId in
                                 commentButtonAction(.userProfile(userId))
                             })
                             .lineLimit(seeMoreLineLimit)
-                            .moreButtonText("...See more")
+                            .moreButtonText(AmityLocalizedStringSet.Social.expandableTextSeeMore.localizedString)
                             .font(AmityTextStyle.body(.clear).getFont())
                             .foregroundColor(Color(viewConfig.theme.baseColor))
-                            .attributedColor(viewConfig.theme.primaryColor)
-                            .hashtagColor(viewConfig.theme.primaryColor)
-                            .moreButtonColor(Color(viewConfig.theme.primaryColor))
+                            .attributedColor(UIColor.defaultAttributeColor(viewConfig: viewConfig, colorScheme: colorScheme))
+                            .hashtagColor(UIColor.defaultHashtagColor(viewConfig: viewConfig, colorScheme: colorScheme))
+                            .moreButtonColor(Color(UIColor.defaultMoreButtonColor(viewConfig: viewConfig, colorScheme: colorScheme)))
                             .expandAnimation(.easeOut(duration: 0.25))
                             .lineSpacing(5)
-                            .foregroundColor(Color(red: 0.16, green: 0.17, blue: 0.20))
+                            .foregroundColor(Color(viewConfig.theme.baseColor))
                             .padding([.leading, .bottom, .trailing], 12)
                             .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.commentTextView)
-                        
+                            .id(comment.text)
                         }
-                        .background(Color(viewConfig.theme.baseColorShade4))
+                        .background(highlightColor ?? Color(viewConfig.theme.baseColorShade4))
                         .clipShape(RoundedCorner(radius: 12, corners: [.topRight, .bottomLeft, .bottomRight]))
                         
                         Button {
@@ -131,16 +176,21 @@ public struct AmityCommentView: View {
                                 .padding(.bottom, 5)
                         }
                         .isHidden(comment.syncState != .error)
-                        .actionSheet(isPresented: $showSheet) {
-                            ActionSheet(title: Text(AmityLocalizedStringSet.Comment.deleteCommentTitle.localizedString), buttons: [
-                                .destructive(Text(AmityLocalizedStringSet.General.delete.localizedString), action: {
-                                    Task {
-                                        try await commentManager.deleteComment(withId: comment.id)
+                        .modifier(DeleteCommentSheet(
+                            isPresented: $showSheet,
+                            onDelete: {
+                                Task { @MainActor in
+                                    let source = comment.comment
+                                    let countStore = AmityStoryCommentCountStore.shared
+                                    let storyId = source.referenceType == .story ? source.referenceId : nil
+                                    let baseline = storyId.flatMap { countStore.baseline(for: $0) }
+                                    try await commentManager.deleteComment(withId: comment.id)
+                                    if let storyId, let baseline {
+                                        countStore.onCommentCountChanged(storyId: storyId, baseline: baseline, delta: -1)
                                     }
-                                }),
-                                .cancel()
-                            ])
-                        }
+                                }
+                            }
+                        ))
                         
                         Spacer()
                     }
@@ -183,9 +233,11 @@ public struct AmityCommentView: View {
                     .sheet(isPresented: $showReactionSheet, content: {
                         reactionListSheet
                     })
-                    .isHidden(comment.reactionsCount == 0)
+                    .isHidden(!reactionEnabled || comment.reactionsCount == 0)
                 }
-                .padding(.bottom, comment.reactionsCount == 0 ? 0 : 16)
+                // The padding is the chip's space. Leaving it reserved when the
+                // chip is gone is the same defect one layer out.
+                .padding(.bottom, (!reactionEnabled || comment.reactionsCount == 0) ? 0 : 16)
     
                 HStack(spacing: 0) {
                     Color.clear
@@ -199,9 +251,10 @@ public struct AmityCommentView: View {
                             .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade2)))
                             .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.timestampTextView)
                         
-                        Text(comment.myReaction != nil ? comment.myReaction!.name.capitalizeFirstLetter() : AmityLocalizedStringSet.Comment.reactButtonText.localizedString)
+                        Text(comment.myReaction != nil ? AmityStringProvider.common.resolveReactionDisplayName(comment.myReaction!.name) : AmityLocalizedStringSet.Comment.reactButtonText.localizedString)
                             .applyTextStyle(.captionBold(comment.myReaction != nil ? Color(viewConfig.theme.baseColor) : Color(viewConfig.theme.baseColorShade2)))
                             .lineLimit(1)
+                            .isHidden(!reactionEnabled)
                             .tapAndDragSimutaneousGesture(longPressSensitivity: 150, tapAction: {
                                 ImpactFeedbackGenerator.impactFeedback(style: .light)
                                 
@@ -227,9 +280,9 @@ public struct AmityCommentView: View {
                                             if error.isAmityErrorCode(.itemNotFound) {
                                                 let message: String
                                                 if let post = commentCoreViewModel.post, post.dataTypeInternal == .clip {
-                                                    message = "This clip is no longer available."
+                                                    message = AmityLocalizedStringSet.Comment.clipNoLongerAvailable.localizedString
                                                 } else {
-                                                    message = "This post is no longer available."
+                                                    message = AmityLocalizedStringSet.Comment.postUnavailableToastMessage.localizedString
                                                 }
                                                 
                                                 Toast.showToast(style: .warning, message: message)
@@ -256,17 +309,18 @@ public struct AmityCommentView: View {
                                 AmitySocialReactionPickerOverlay.shared.addHoveredReactionDragEnded(at: point)
                             })
                             .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.reactionButton)
-                        
+                            .isHidden(comment.syncState == .error)
+
                         Button {
                             AmityUserAction.perform(host: host) {
-                                
+
                                 let targetMembershipStatus = commentCoreViewModel.targetMembershipStatus
                                 if targetMembershipStatus == .nonMember {
                                     AmityUIKit4Manager.behaviour.globalBehavior?.handleNonMemberAction(context: .init(host: host))
                                     return
                                 }
-                                
-                                commentButtonAction(.reply(comment))
+
+                                commentButtonAction(.reply(comment, resolvedParentId: replyParentId))
                             }
                         } label: {
                             Text(AmityLocalizedStringSet.Comment.replyButtonText.localizedString)
@@ -274,8 +328,8 @@ public struct AmityCommentView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.replyButton)
-                        .isHidden(hideReplyButton)
-                        
+                        .isHidden(hideReplyButton || comment.syncState == .error)
+
                         Button {
                             commentButtonAction(.meatball(comment))
                         } label: {
@@ -283,7 +337,7 @@ public struct AmityCommentView: View {
                                 .frame(width: 20, height: 16)
                         }
                         .buttonStyle(.plain)
-                        .isHidden(hideMeatballButton)
+                        .isHidden(hideMeatballButton || comment.syncState == .error)
                         
                         Spacer()
                     }
@@ -297,25 +351,64 @@ public struct AmityCommentView: View {
             
             Spacer(minLength: 16)
         }
-        .padding(.vertical, 4)
+        .padding(.top, 4)
+        .padding(.bottom, showChildLine ? 0 : 4)
         .accessibilityIdentifier(AccessibilityID.AmityCommentTrayComponent.CommentBubble.commentItem)
+    }
+    
+    struct DeleteCommentSheet: ViewModifier {
+        @Binding var isPresented: Bool
+        let onDelete: () -> Void
+
+        func body(content: Content) -> some View {
+            if #available(iOS 15, *) {
+                content.confirmationDialog(
+                    AmityLocalizedStringSet.Comment.deleteCommentTitle.localizedString,
+                    isPresented: $isPresented,
+                    titleVisibility: .visible
+                ) {
+                    Button(
+                        AmityLocalizedStringSet.General.delete.localizedString,
+                        role: .destructive,
+                        action: onDelete
+                    )
+
+                    if #available(iOS 26.0, *) {
+                        Button(
+                            AmityLocalizedStringSet.General.cancel.localizedString,
+                        ) {
+                            isPresented = false
+                        }
+                        
+                    } else {
+                        Button(
+                            AmityLocalizedStringSet.General.cancel.localizedString,
+                            role: .cancel
+                        ) { }
+                    }
+                }
+            } else {
+                // iOS 14 fallback
+                content.actionSheet(isPresented: $isPresented) {
+                    ActionSheet(
+                        title: Text(AmityLocalizedStringSet.Comment.deleteCommentTitle.localizedString),
+                        buttons: [
+                            .destructive(
+                                Text(AmityLocalizedStringSet.General.delete.localizedString),
+                                action: onDelete
+                            ),
+                            .cancel()
+                        ]
+                    )
+                }
+            }
+        }
     }
     
     
     @ViewBuilder
     func getModeratorBadgeView() -> some View {
-        HStack(spacing: 3) {
-            Image(AmityIcon.moderatorBadgeIcon.getImageResource())
-                .resizable()
-                .frame(width: 12, height: 12)
-                .padding(.leading, 6)
-            Text("Juniver Team")
-                .applyTextStyle(.captionSmall(Color(viewConfig.theme.primaryColor)))
-                .padding(.trailing, 6)
-        }
-        .frame(height: 20)
-        .background(Color(viewConfig.theme.primaryColor.blend(.shade3)))
-        .clipShape(RoundedCorner(radius: 10))
+        AmityModeratorLabelBadge(viewConfig: viewConfig, title: "Juniver Team")
     }
     
     @ViewBuilder

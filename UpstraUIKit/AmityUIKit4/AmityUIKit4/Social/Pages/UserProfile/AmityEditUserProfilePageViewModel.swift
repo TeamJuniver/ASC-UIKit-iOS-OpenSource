@@ -10,7 +10,8 @@ import AmitySDK
 import Combine
 
 struct UserModel {
-    var displayName: String
+    // nil omits the display name from the update request
+    var displayName: String?
     var about: String
     var avatar: UIImage?
 }
@@ -32,8 +33,7 @@ class AmityEditUserProfilePageViewModel: ObservableObject {
         }
     }
     
-    @discardableResult
-    func updateUser(_ user: UserModel) async throws -> Bool {
+    func updateUser(_ user: UserModel) async throws {
         try await userManager.editUser(user: user)
     }
 }

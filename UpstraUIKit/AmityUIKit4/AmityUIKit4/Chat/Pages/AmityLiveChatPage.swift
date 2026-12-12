@@ -17,18 +17,31 @@ public struct AmityLiveChatPage: AmityPageView {
     
     @StateObject var viewModel: AmityLiveChatPageViewModel
     @StateObject var messageViewModel: AmityMessageListViewModel
-    
+    @StateObject private var viewConfig: AmityViewConfigController
+
+    @StateObject private var hostWrapper = AmitySwiftUIHostWrapper()
+
     public init(channelId: String) {
         let viewModel = AmityLiveChatPageViewModel(channelId: channelId)
         self._viewModel = StateObject(wrappedValue: viewModel)
         self._messageViewModel = StateObject(wrappedValue: viewModel.messageList)
+        self._viewConfig = StateObject(
+            wrappedValue: AmityViewConfigController(pageId: .liveChatPage)
+        )
     }
     
     public var body: some View {
+        AmityModuleGateView(pageId: .liveChatPage) { gatedBody }
+            .updateTheme(with: viewConfig)
+    }
+
+    @ViewBuilder
+    private var gatedBody: some View {
         VStack(spacing: 0) {
             // Header
             AmityLiveChatHeader(viewModel: viewModel)
                 .accessibilityIdentifier(AccessibilityID.Chat.LiveChatHeader.container)
+                .keyboardTapOutsideSkip()
             
             ZStack {
                 // List & composer
@@ -48,6 +61,9 @@ public struct AmityLiveChatPage: AmityPageView {
                     .opacity(messageViewModel.initialQueryState == .loading ? 1 : 0)
             }
         }
+        .background(Color(viewConfig.color(.surfacePageBackgroundDefault)).ignoresSafeArea())
+        .environmentObject(hostWrapper)
+        .environmentObject(viewConfig)
     }
     
     @ViewBuilder

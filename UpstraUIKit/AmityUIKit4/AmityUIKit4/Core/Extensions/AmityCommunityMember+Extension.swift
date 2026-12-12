@@ -30,6 +30,7 @@ extension AmityCommunityMember {
 }
 
 
+
 enum GlobalUserRole: String {
   case superModerator = "super-moderator"
   case user

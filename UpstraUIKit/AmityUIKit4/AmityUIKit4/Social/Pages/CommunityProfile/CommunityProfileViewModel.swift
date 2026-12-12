@@ -29,19 +29,35 @@ public class CommunityProfileViewModel: ObservableObject {
     @Published var announcementPost: AmityPostModel?
     
     @Published var stories: [AmityStory] = []
+    @Published var roomPosts: [AmityPostModel] = []
+    @Published var isStoryTabLoading: Bool = true
+    private var cancellable: Set<AnyCancellable> = []
     @Published var pendingPostCount: Int = 0
     @Published var joinRequestCount: Int = 0
     @Published var shouldShowPendingBanner: Bool = false
+    private var userPendingPostCount: Int = 0
     
-    @Published var startedScrollingToTop: Bool = false
+    @Published var startedScrollingToBottom: Bool = false
     @Published var showErrorState = false
 
-    @Published var joinStatus: CommunityJoinState = .notJoined
     @Published var joinRequest: AmityJoinRequest?
 
     private let userManager = UserManager()
     @Published private(set) var supportedPostTypes: [PostMenuType] = [.post]
-
+    
+    var joinStatus: CommunityJoinState {
+        guard let community else { return .notJoined }
+        
+        if community.isJoined { return .joined }
+        
+        // Note:
+        // An `.approved` join request does not imply membership. A user who left the
+        // community still has one, so only `isJoined` above can determine that.
+        if community.requiresJoinApproval, joinRequest?.status == .pending { return .requested }
+        
+        return .notJoined
+    }
+    
     private let communityManger = CommunityManager()
     private let storyManager = StoryManager()
     private let communityId: String
@@ -51,15 +67,24 @@ public class CommunityProfileViewModel: ObservableObject {
     private var communityToken: AmityNotificationToken?
     private var pendingPostToken: AmityNotificationToken?
     private var storyToken: AmityNotificationToken?
+    private var roomPostsToken: AmityNotificationToken?
     private var pinnedPostToken: AmityNotificationToken?
     private var joinRequestsToken: AmityNotificationToken?
     
     private var collection: AmityCollection<AmityPinnedPost>?
+    private var storyCollection: AmityCollection<AmityStory>?
+    private var roomPostCollection: AmityCollection<AmityPost>?
     
     @Published var hasStoryManagePermission: Bool = false
+    /// Add-user permission is a prerequisite for approving join requests, so it also grants access to the pending join requests.
+    @Published var hasAddCommunityUserPermission: Bool = false
+    /// REVIEW_COMMUNITY_POST — grants seeing all pending posts and the pending-posts banner.
+    @Published var hasReviewPermission: Bool = false
     @Published var hasCreatePostPermission = false
+    @Published var hasCreateEventPermission = false
     
     let firstLoadTask = OneTimeTask()
+    let refreshFeedAfterUserJoinedCommunityTask = OneTimeTask()
 
     var postFeedViewModel: PostFeedViewModel
     var imageFeedViewModel: MediaFeedViewModel
@@ -99,6 +124,7 @@ public class CommunityProfileViewModel: ObservableObject {
         guard let _ = community else { return }
                 
         self.loadPendingInvitations()
+        self.checkAddCommunityUserPermission()
         self.fetchPendingJoinRequests()
         self.fetchMyJoinRequest()
     }
@@ -115,15 +141,17 @@ public class CommunityProfileViewModel: ObservableObject {
             
             guard let communityObject = community.snapshot else { return }
             
+            // Note:
+            // Captured before `self.community` is overwritten below. `joinStatus` is
+            // derived from it, so it would already reflect the new value afterwards.
+            let wasJoined = self.community?.isJoined ?? false
+            
             let community = AmityCommunityModel(object: communityObject)
             self.community = community
             
-            // Update joined status
-            if community.isJoined {
-                self.joinStatus = .joined
-            }
             self.pendingPostCount = community.pendingPostCount
-            
+            self.updatePendingBannerState()
+
             // Community observer is triggered multiple times. We want to fetch
             // these data one time only otherwise we hit rate limit error
             self.firstLoadTask.perform {
@@ -132,40 +160,95 @@ public class CommunityProfileViewModel: ObservableObject {
             
             // Check StoryManage Permission
             Task { @MainActor [weak self] in
+                guard let self else { return }
+                
                 let hasPermission = await StoryPermissionChecker.checkUserHasManagePermission(communityId: community.communityId)
                 let allowAllUserCreation = AmityUIKitManagerInternal.shared.client.getSocialSettings()?.story?.allowAllUserToCreateStory ?? false
                
-                self?.hasStoryManagePermission = (allowAllUserCreation || hasPermission) && community.isJoined
+                self.hasStoryManagePermission = (allowAllUserCreation || hasPermission) && community.isJoined
+                
+                if communityObject.onlyAdminCanPost {
+                    Task {
+                        self.hasCreatePostPermission = await AmityUIKit4Manager.client.hasPermission(.createPrivilegedPost, forCommunity: community.communityId)
+                    }
+                } else {
+                    self.hasCreatePostPermission = community.isJoined
+                }
+                
+                self.hasCreateEventPermission = await AmityUIKit4Manager.client.hasPermission(.createEvent, forCommunity: community.communityId)
             }
             
-            if communityObject.onlyAdminCanPost {
-                AmityUIKit4Manager.client.hasPermission(.createPrivilegedPost, forCommunity: community.communityId) { success in
-                    self.hasCreatePostPermission = success && community.isJoined
+            // If the user leave the community after approved the join request, refresh the feed.
+            if wasJoined && community.isJoined == false {
+                self.refreshFeedAfterUserJoinedCommunityTask.perform {
+                    self.refreshFeed()
                 }
-            } else {
-                self.hasCreatePostPermission = community.isJoined
             }
         }
         
         // Note:
         // `pendingPostCount` in community model includes pending posts from other members in that community.
         // So we query for "our" pending posts & determine whether to show banner or not based on its count.
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.post) else { return }
         pendingPostToken = nil
-        pendingPostToken = feedManager.getPendingCommunityFeedPosts(communityId: communityId).observe{ [weak self] collection, change, error in
+        pendingPostToken = feedManager.getPendingCommunityFeedPosts(communityId: communityId).observe{ [weak self] collection, error in
             if let _ = error {
                 return
             }
             
-            self?.shouldShowPendingBanner = collection.count() != 0
+            self?.userPendingPostCount = collection.snapshots.count
+            self?.updatePendingBannerState()
         }
     }
     
     func loadStories() {
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.story) else {
+            loadLiveRoomPosts()
+            return
+        }
         storyToken = nil
-        storyToken = storyManager.getActiveStories(in: communityId).observe({ [weak self] collection, _, error in
+        storyCollection = storyManager.getActiveStories(in: communityId)
+        storyToken = storyCollection?.observe({ [weak self] collection, error in
             let stories = collection.snapshots
             self?.stories = stories
         })
+        
+        storyCollection?.$loadingStatus
+            .debounce(for: .milliseconds(350), scheduler: DispatchQueue.main)
+            .sink(receiveValue: { [weak self] status in
+                self?.isStoryTabLoading = status == .loading
+            })
+            .store(in: &cancellable)
+        
+        loadLiveRoomPosts()
+    }
+
+    private func loadLiveRoomPosts() {
+        guard AmityUIKitConfigController.shared.isFeatureEnabled(AmityUIKitFeature.live) else { return }
+        roomPostsToken = nil
+        roomPostCollection = postManager.getCommunityLiveRoomPosts(communityId: communityId)
+        roomPostsToken = roomPostCollection?.observe { [weak self] collection, error in
+            let posts = collection.snapshots
+            self?.roomPosts = posts.flatMap({ post -> [AmityPostModel] in
+                // community linked object is only available in parent post
+                let targetCommunity = post.targetCommunity
+                
+                // Parent post are text posts, we need to filter children posts which are live rooms
+                return post.childrenPosts.compactMap({ childPost -> AmityPostModel? in
+                    guard childPost.dataType == "room" && childPost.getRoomInfo()?.status == .live && post.getFeedType() == .published else { return nil }
+                    let model = AmityPostModel(post: childPost)
+                    model.targetCommunity = targetCommunity
+                    return model
+                })
+                
+            })
+        }
+        
+        roomPostCollection?.$loadingStatus
+            .debounce(for: .milliseconds(350), scheduler: DispatchQueue.main)
+            .sink(receiveValue: { [weak self] status in
+                self?.isStoryTabLoading = status == .loading
+            }).store(in: &cancellable)
     }
     
     func loadPinnedFeed() {
@@ -174,7 +257,7 @@ public class CommunityProfileViewModel: ObservableObject {
 
         collection =  postManager.getAllPinnedPost(communityId: communityId)
         
-        pinnedPostToken = collection?.observe { [weak self] collection, _, error in
+        pinnedPostToken = collection?.observe { [weak self] collection, error in
             self?.pinnedPosts = []
             self?.announcementPost = nil
             
@@ -184,7 +267,11 @@ public class CommunityProfileViewModel: ObservableObject {
             
             self?.pinnedFeedLoadingStatus = collection.loadingStatus
             for pinnedpost in collection.snapshots {
-                if let post = pinnedpost.post, !post.childrenPosts.contains(where: { $0.dataType == "file" }), !post.isDeleted {
+                // The pin endpoint takes no type filter, so a pinned poll or
+                // livestream survives its module being switched off and reaches the
+                // feed as a header with nothing under it.
+                if let post = pinnedpost.post, !AmityUIKitSupportedPostTypes.hasUnsupportedMedia(post), !post.isDeleted,
+                   AmityUIKitSupportedPostTypes.allows(post) {
                     if pinnedpost.placement == AmityPinPlacement.announcement.rawValue {
                         self?.announcementPost = AmityPostModel(post: post)
                     } else {
@@ -220,11 +307,15 @@ public class CommunityProfileViewModel: ObservableObject {
         let joinResult = try await community.object.join()
         
         switch joinResult {
-        case .pending:
-            self.joinStatus = .requested
+        case .pending(let request):
+            // `joinStatus` derives `.requested` from this.
+            self.joinRequest = request
         case .success:
-            self.joinStatus = .joined
-        default:
+            // The join response updates `isJoined`, so the community observer drives
+            // `joinStatus` to `.joined`.
+            self.joinRequest = nil
+            self.refreshFeed()
+        @unknown default:
             break
         }
     }
@@ -239,21 +330,41 @@ public class CommunityProfileViewModel: ObservableObject {
         }
     }
     
+    func checkAddCommunityUserPermission() {
+        let communityId = self.communityId
+        
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            
+            self.hasAddCommunityUserPermission = await CommunityPermissionChecker.hasAddCommunityUserPermission(communityId: communityId)
+            self.hasReviewPermission = await CommunityPermissionChecker.hasReviewCommunityPostPermission(communityId: communityId)
+            self.updatePendingBannerState()
+        }
+    }
+    
     func fetchPendingJoinRequests() {
         guard let community = self.community?.object, community.requiresJoinApproval else { return }
         
-        joinRequestsToken = community.getJoinRequests(status: .pending).observe { [weak self] liveCollection, _, error in
+        joinRequestsToken = community.getJoinRequests(status: .pending).observe { [weak self] liveCollection, error in
             guard let self else { return }
             
             if let _ = error { return }
             
-            self.joinRequestCount = liveCollection.count()
+            self.joinRequestCount = liveCollection.snapshots.count
             self.updatePendingBannerState()
         }
     }
     
     func updatePendingBannerState() {
-        self.shouldShowPendingBanner = joinRequestCount > 0 || pendingPostCount > 0
+        guard let community else {
+            self.shouldShowPendingBanner = false
+            return
+        }
+        let relevantPostCount = hasReviewPermission ? pendingPostCount : userPendingPostCount
+        let postsContribute = community.isPostReviewEnabled && relevantPostCount > 0
+        let canReviewJoinRequests = hasAddCommunityUserPermission
+        let requestsContribute = canReviewJoinRequests && community.requiresJoinApproval && joinRequestCount > 0
+        self.shouldShowPendingBanner = postsContribute || requestsContribute
     }
     
     func fetchMyJoinRequest() {
@@ -261,29 +372,17 @@ public class CommunityProfileViewModel: ObservableObject {
         
         // If it doesnot require join approval, no need to query for join requests
         if !community.requiresJoinApproval {
-            self.joinStatus = community.isJoined ? .joined : .notJoined
+            self.joinRequest = nil
             return
         }
         
         Task { @MainActor in
             do {
-                let result = try await community.object.getMyJoinRequest()
-                self.joinRequest = result
-                                
-                switch result.status {
-                case .approved:
-                    self.joinStatus = .joined
-                case .pending:
-                    self.joinStatus = .requested
-                case .rejected:
-                    self.joinStatus = .notJoined
-                case .cancelled:
-                    break
-                @unknown default:
-                    break
-                }
-                
+                // We only store it here. `joinStatus` is what interprets it.
+                self.joinRequest = try await community.object.getMyJoinRequest()
             } catch {
+                // No request exists for this user, i.e it is gone after leaving the community.
+                self.joinRequest = nil
                 Log.add(event: .error, "Error while querying user join request for this community")
             }
         }
@@ -291,9 +390,16 @@ public class CommunityProfileViewModel: ObservableObject {
     
     @MainActor
     func cancelJoinRequest() async {
-        self.joinStatus = .notJoined
+        // Cleared optimistically so the join button comes back right away.
+        let request = self.joinRequest
+        self.joinRequest = nil
         
-        try? await joinRequest?.cancel()
+        do {
+            try await request?.cancel()
+        } catch {
+            // Restore the real state if the cancellation did not go through.
+            fetchMyJoinRequest()
+        }
     }
     
     deinit {

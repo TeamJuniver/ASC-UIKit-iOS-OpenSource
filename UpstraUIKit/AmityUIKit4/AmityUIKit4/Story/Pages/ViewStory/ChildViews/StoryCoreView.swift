@@ -20,6 +20,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
     @ObservedObject var storyTarget: AmityStoryTargetModel
     @ObservedObject var storyPageViewModel: AmityViewStoryPageViewModel
     @StateObject private var viewModel: StoryCoreViewModel
+    @ObservedObject private var commentCountStore = AmityStoryCommentCountStore.shared
  
     @State private var muteVideo: Bool = false
     @State private var showRetryAlert: Bool = false
@@ -27,8 +28,10 @@ struct StoryCoreView: View, AmityViewIdentifiable {
     @State private var showBottomSheet: Bool = false
     @State private var isAlertShown: Bool = false
     @StateObject private var page = Page.first()
+    @State private var canCreateStory: Bool = false
     @State private var hasStoryManagePermission: Bool = false
     @EnvironmentObject private var viewConfig: AmityViewConfigController
+    @Environment(\.colorScheme) private var colorScheme
     
     private var isActiveTarget: Bool {
         storyPageViewModel.activeStoryTarget == storyTarget
@@ -136,11 +139,13 @@ struct StoryCoreView: View, AmityViewIdentifiable {
             
             if value == false {
                 hideKeyboard()
+                storyTarget.refreshStories()
             }
         }
         .padding(.bottom, 25)
         .sheet(isPresented: $showCommentTray) {
             getCommentSheetView()
+                .dismissKeyboardOnTapOutside()
         }
         .bottomSheet(isShowing: $showBottomSheet, height: .contentSize, sheetContent: {
             getBottomSheetView()
@@ -165,7 +170,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                 HStack(spacing: 0) {
                     /// Show overflow menu if item is the story
                     /// Hide it if item is ads
-                    if case .content(_) = item.type {
+                    if case .content(let storyModel) = item.type {
                         Button {
                             showBottomSheet.toggle()
                         } label: {
@@ -174,7 +179,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                                 .frame(width: 24, height: 20)
                                 .padding(.trailing, 20)
                         }
-                        .isHidden(!hasStoryManagePermission, remove: false)
+                        .isHidden(!(storyModel.isCreator || hasStoryManagePermission), remove: false)
                         .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.meatballsButton)
                         .isHidden(viewConfig.isHidden(elementId: .overflowMenuElement), remove: false)
                     }
@@ -279,7 +284,10 @@ struct StoryCoreView: View, AmityViewIdentifiable {
     func getMetadataView(targetName: String, avatar: URL?, isVerified: Bool, story: AmityStoryModel) -> some View {
         HStack {
             ZStack(alignment: .bottomTrailing) {
-                AsyncImage(placeholder: AmityIcon.defaultCommunity.getImageResource(), url: avatar)
+                AsyncImage(
+                    placeholderView: { defaultCommunityPlaceholderView(viewConfig: viewConfig, size: 45) },
+                    url: avatar
+                )
                     .frame(width: 45, height: 45)
                     .clipShape(Circle())
                     .padding(.leading, 16)
@@ -287,12 +295,12 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                 
                 AmityCreateNewStoryButtonElement(componentId: .storyTabComponent)
                     .frame(width: 16.0, height: 16.0)
-                    .isHidden(!hasStoryManagePermission)
+                    .isHidden(!canCreateStory)
                     .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.createStoryIcon)
                     .isHidden(viewConfig.isHidden(elementId: .createNewStoryButtonElement), remove: false)
             }
             .onTapGesture {
-                if hasStoryManagePermission {
+                if canCreateStory {
                     let context = AmityViewStoryPageBehaviour.Context(page: viewStoryPage, targetId: storyTarget.targetId, targetType: .community)
                     AmityUIKit4Manager.behaviour.viewStoryPageBehaviour?.goToCreateStoryPage(context: context)
                 }
@@ -318,17 +326,27 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                     
                     Spacer(minLength: 80)
                 }
-                HStack {
+                HStack(spacing: 0) {
                     Text(story.createdAt.timeAgoString)
                         .applyTextStyle(.caption(.white))
                         .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.createdAtTextView)
+                    
                     Text("•")
                         .applyTextStyle(.caption(.white))
-                    Text("By \(story.creatorName)")
+                        .padding(.horizontal, 4)
+                    
+                    Text(AmityLocalizedStringSet.General.byAuthor.localized(arguments: story.creatorName))
                         .applyTextStyle(.caption(.white))
                         .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.creatorDisplayNameTextView)
+                        .lineLimit(1)
+                    
+                    Image(AmityIcon.brandBadge.imageResource)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 16, height: 16)
+                        .opacity(story.isCreatorBrand ? 1 : 0)
+                        .padding(.leading, 2)
                 }
-                
             }
             
             Spacer()
@@ -338,11 +356,10 @@ struct StoryCoreView: View, AmityViewIdentifiable {
     func getMuteButton() -> some View {
         let muteIcon = AmityIcon.getImageResource(named: getConfig(pageId: .storyPage, elementId: .muteUnmuteButtonElement, key: "mute_icon", of: String.self) ?? "")
         let unmuteIcon = AmityIcon.getImageResource(named: getConfig(pageId: .storyPage, elementId: .muteUnmuteButtonElement, key: "unmute_icon", of: String.self) ?? "")
-        let color = Color(UIColor(hex: getConfig(pageId: .storyPage, elementId: .muteUnmuteButtonElement, key: "background_color", of: String.self) ?? ""))
         return Image(muteVideo ? muteIcon
               : unmuteIcon)
         .frame(width: 32, height: 32)
-        .background(color)
+        .background(Color(AmityFixedColor.shared.speakerButtonBackground))
         .clipShape(.circle)
         .onTapGesture {
             muteVideo.toggle()
@@ -365,7 +382,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                 .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.hyperlinkTextView)
         }
         .frame(height: 40)
-        .background(Color(UIColor(hex: "#EBECEF")).opacity(0.8))
+        .background(Color(viewConfig.defaultLightTheme.baseColorShade4).opacity(0.8))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .padding(EdgeInsets(top: 0, leading: 24, bottom: 62, trailing: 24))
         .onTapGesture {
@@ -438,20 +455,20 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                     .padding(.trailing, -4)
             }
             .foregroundColor(.white)
-            .isHidden(!(story.isModerator || story.isCreator))
+            .isHidden(!(story.isCreator || hasStoryManagePermission))
             .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.reachButton)
             .isHidden(viewConfig.isHidden(elementId: .impressionIconElement), remove: false)
             
             Spacer()
             
-            let commentBtnBgColor = Color(UIColor(hex: viewConfig.getConfig(elementId: .storyCommentButtonElement, key: "background_color", of: String.self) ?? "#FFFFFF"))
+            let commentBtnBgColor = Color(viewConfig.defaultLightTheme.baseColor)
             HStack(spacing: 0) {
                 let icon = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .storyCommentButtonElement, key: "comment_icon", of: String.self) ?? "")
                 Image(icon)
                     .frame(width: 20, height: 16)
                     .padding(.leading, 10)
                     .padding(.trailing, 4)
-                Text(story.commentCount.formattedCountString)
+                Text(commentCountStore.displayCount(storyId: story.storyId, sdkCount: story.commentCount).formattedCountString)
                     .lineLimit(1)
                     .font(AmityTextStyle.body(.clear).getFont().monospacedDigit())
                     .foregroundColor(.white)
@@ -471,12 +488,14 @@ struct StoryCoreView: View, AmityViewIdentifiable {
             .isHidden(viewConfig.isHidden(elementId: .storyCommentButtonElement))
             
             let isCommunityMember = story.storyTarget?.community?.isJoined ?? true
-            let reactionBtnBgColor = Color(UIColor(hex: viewConfig.getConfig(elementId: .storyReactionButtonElement, key: "background_color", of: String.self) ?? ""))
+            let reactionBtnBgColor = Color(viewConfig.defaultLightTheme.baseColor)
             HStack(spacing: 0) {
                 let icon = AmityIcon.getImageResource(named: viewConfig.getConfig(elementId: .storyReactionButtonElement, key: "reaction_icon", of: String.self) ?? "")
-                let likedIcon = AmityIcon.likeReactionIcon.getImageResource()
+                let likedIcon = colorScheme == .dark ? AmityIcon.likeReactionIcon.getImageResource() : AmityIcon.likeReactionPlainIcon.getImageResource()
                 Image(story.isLiked ? likedIcon : icon)
-                    .frame(width: 20, height: 16)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 20, height: 20)
                     .padding(.leading, 10)
                     .padding(.trailing, 4)
                 Text(story.reactionCount.formattedCountString)
@@ -496,7 +515,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
 
                 AmityUserAction.perform(host: host) {
                     guard isCommunityMember else {
-                        Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Story.nonMemberReactStoryMessage.localizedString)
+                        Toast.showToast(style: .info, message: AmityLocalizedStringSet.Social.joinCommunityToast.localizedString)
                         return
                     }
                     
@@ -540,7 +559,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                             case .image:
                                 if let storyTarget = storyModel.storyTarget, let url = storyModel.imageURL {
                                     let targetType: AmityStoryTargetType = AmityStoryTargetType(rawValue: storyTarget.targetType) ?? .community
-                                    let createOptions = AmityImageStoryCreateOptions(targetType: targetType, tartgetId: storyTarget.targetId, imageFileURL: url, items: storyModel.storyItems)
+                                    let createOptions = AmityImageStoryCreateOptions(targetType: targetType, targetId: storyTarget.targetId, imageFileURL: url, items: storyModel.storyItems)
                                     
                                     try await viewModel.storyManager.createImageStory(in: storyTarget.targetId, createOption: createOptions)
                                 }
@@ -548,7 +567,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                             case .video:
                                 if let storyTarget = storyModel.storyTarget, let url = storyModel.videoURL {
                                     let targetType: AmityStoryTargetType = AmityStoryTargetType(rawValue: storyTarget.targetType) ?? .community
-                                    let createOptions = AmityVideoStoryCreateOptions(targetType: targetType, tartgetId: storyTarget.targetId, videoFileURL: url, items: storyModel.storyItems)
+                                    let createOptions = AmityVideoStoryCreateOptions(targetType: targetType, targetId: storyTarget.targetId, videoFileURL: url, items: storyModel.storyItems)
                                     
                                     try await viewModel.storyManager.createVideoStory(in: storyTarget.targetId, createOption: createOptions)
                                 }
@@ -561,7 +580,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                     showRetryAlert.toggle()
                 })
                 
-                let discardAction = UIAlertAction(title: AmityLocalizedStringSet.General.discard.localizedString, style: .destructive, handler: {_ in
+                let discardAction = UIAlertAction(title: AmityLocalizedStringSet.Social.discard.localizedString, style: .destructive, handler: {_ in
                     let alertViewController = UIAlertController(title: AmityLocalizedStringSet.Story.deleteStoryTitle.localizedString, message: AmityLocalizedStringSet.Story.deleteStoryMessage.localizedString, preferredStyle: .alert)
                     
                     let cancelAction = UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .default) { _ in
@@ -595,7 +614,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
             })
         }
         .frame(height: 44)
-        .background(Color.red)
+        .background(Color(viewConfig.theme.alertColor))
         .padding(.bottom, 37)
     }
     
@@ -620,7 +639,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
     func getCommentSheetView() -> some View {
         if #available(iOS 16.0, *) {
             getCommentSheetContentView()
-            .presentationDetents([.fraction(0.75)])
+            .modifier(CommentSheetDetents())
         } else {
             getCommentSheetContentView()
         }
@@ -645,7 +664,7 @@ struct StoryCoreView: View, AmityViewIdentifiable {
     @ViewBuilder
     private func getBottomSheetView() -> some View {
         VStack(spacing: 0) {
-            BottomSheetItemView(icon: AmityIcon.trashBinIcon.getImageResource(), text: "Delete story", isDestructive: true)
+            BottomSheetItemView(icon: AmityIcon.trashBinIcon.getImageResource(), text: AmityLocalizedStringSet.Story.storyDeleteButton.localizedString, isDestructive: true)
                 .onTapGesture {
                     let alertController = UIAlertController(title: AmityLocalizedStringSet.Story.deleteStoryTitle.localizedString, message: AmityLocalizedStringSet.Story.deleteStoryMessage.localizedString, preferredStyle: .alert)
                     
@@ -658,8 +677,12 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                         if let item = storyTarget.items.element(at: viewModel.storySegmentIndex),
                             case let .content(story) = item.type {
                             Task { @MainActor in
-                                try await viewModel.deleteStory(storyId: story.storyId, host)
-                                Toast.showToast(style: .success, message: "Successfully deleted the story.")
+                                do {
+                                    try await viewModel.deleteStory(storyId: story.storyId, host)
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Story.storyDeletedToastMessage.localizedString)
+                                } catch {
+                                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Story.failedToDeleteStoryToastMessage.localizedString)
+                                }
                             }
                         }
                     }
@@ -674,23 +697,38 @@ struct StoryCoreView: View, AmityViewIdentifiable {
                         host.controller?.present(alertController, animated: true)
                     }
                 }
+                .accessibilityIdentifier(AccessibilityID.Story.AmityViewStoryPage.BottomSheet.deleteButton)
         }
         .padding(.bottom, 32)
     }
     
     private func checkStoryPermission() {
-        // Check StoryManage Permission
         Task {
             let storyTargetId = storyTarget.targetId
             let hasPermission = await StoryPermissionChecker.checkUserHasManagePermission(communityId: storyTargetId)
             let allowAllUserCreation = AmityUIKitManagerInternal.shared.client.getSocialSettings()?.story?.allowAllUserToCreateStory ?? false
-            
+
+            /// Managing someone else's story is gated on the Manage Story permission alone.
+            /// `allowAllUserToCreateStory` only grants creation, so it must not leak into this.
+            hasStoryManagePermission = hasPermission
+
             guard let community = storyTarget.storyTarget?.community else {
-                hasStoryManagePermission = false
+                canCreateStory = false
                 return
             }
-            
-            hasStoryManagePermission = (allowAllUserCreation || hasPermission) && community.isJoined
+
+            canCreateStory = (allowAllUserCreation || hasPermission) && community.isJoined
         }
+    }
+}
+
+/// A sheet opens at its smallest detent, so the selection is bound to open at
+/// `.large` while still allowing a drag down to 0.75.
+@available(iOS 16.0, *)
+private struct CommentSheetDetents: ViewModifier {
+    @State private var selection: PresentationDetent = .large
+
+    func body(content: Content) -> some View {
+        content.presentationDetents([.fraction(0.75), .large], selection: $selection)
     }
 }

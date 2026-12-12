@@ -122,7 +122,7 @@ public struct AmityJoinRequestContentComponent: AmityComponentView {
     private func getUserCell(_ joinRequest: AmityJoinRequest) -> some View {
         HStack {
             let displayName = joinRequest.user?.displayName ?? AmityLocalizedStringSet.General.anonymous.localizedString
-            let avatarURL = joinRequest.user?.getAvatarInfo()?.fileURL ?? ""
+            let avatarURL = joinRequest.user?.resolvedAvatarURL?.absoluteString ?? ""
             let isBrandUser = joinRequest.user?.isBrand ?? false
             AmityUserProfileImageView(displayName: displayName, avatarURL: URL(string: avatarURL))
                 .frame(width: 32, height: 32)
@@ -168,7 +168,7 @@ public struct AmityJoinRequestContentComponent: AmityComponentView {
                             Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.userJoinAcceptedToastSuccessMessage.localizedString)
                         } catch {
                             if error.isAmityErrorCode(.itemNotFound) {
-                                Toast.showToast(style: .warning, message: "This join request is no longer available.")
+                                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityJoinRequestNoLongerAvailableToast.localizedString)
                             } else {
                                 Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.userJoinAcceptedToastErrorMessage.localizedString)
                             }
@@ -179,7 +179,7 @@ public struct AmityJoinRequestContentComponent: AmityComponentView {
             Rectangle()
                 .fill(.clear)
                 .overlay (
-                    Text(AmityLocalizedStringSet.Social.userJoinRequestDeclineLabel.localizedString)
+                    Text(AmityLocalizedStringSet.Social.declineButton.localizedString)
                         .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
                 )
                 .cornerRadius(8)
@@ -194,7 +194,7 @@ public struct AmityJoinRequestContentComponent: AmityComponentView {
                             Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.userJoinDeclinedToastSuccessMessage.localizedString)
                         } catch let error {
                             if error.isAmityErrorCode(.itemNotFound) {
-                                Toast.showToast(style: .warning, message: "This join request is no longer available.")
+                                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityJoinRequestNoLongerAvailableToast.localizedString)
                             } else {
                                 Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.userJoinDeclinedToastErrorMessage.localizedString)
                             }
@@ -236,7 +236,7 @@ class AmityJoinRequestsViewModel: ObservableObject {
         token = nil
         
         joinRequestCollection = communityManager.getPendingJoinRequests(community: community)
-        token = joinRequestCollection?.observe({ [weak self] liveCollection, _, error in
+        token = joinRequestCollection?.observe({ [weak self] liveCollection, error in
             guard let self else { return }
             
             let snapshots = liveCollection.snapshots

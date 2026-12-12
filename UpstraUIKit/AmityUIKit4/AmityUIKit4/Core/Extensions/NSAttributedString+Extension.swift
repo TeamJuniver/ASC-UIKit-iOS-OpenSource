@@ -8,6 +8,6 @@
 import UIKit
 
 extension NSAttributedString.Key {
-    static let hashtag = NSAttributedString.Key("hashtag")
+    static let hashtag = NSAttributedString.Key("amity.hashtag")
+    static let previewLink = NSAttributedString.Key("amity.previewlink")
 }
-

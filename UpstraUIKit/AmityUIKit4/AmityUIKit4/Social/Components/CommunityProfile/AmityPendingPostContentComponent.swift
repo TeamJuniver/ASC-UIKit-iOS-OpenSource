@@ -8,13 +8,15 @@
 import SwiftUI
 import LinkPresentation
 import AmitySDK
+import SafariServices
 
 public struct AmityPendingPostContentComponent: AmityComponentView {
     @EnvironmentObject public var host: AmitySwiftUIHostWrapper
     @StateObject private var viewConfig: AmityViewConfigController
     @StateObject private var viewModel: AmityPendingPostContentComponentViewModel
     @State private var showBottomSheet: Bool = false
-    
+    @Environment(\.colorScheme) private var colorScheme
+
     public var pageId: PageId?
     private let post: AmityPostModel
     
@@ -35,8 +37,9 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
             
             VStack(spacing: 12) {
                 postContentView(post)
-                
-                if viewModel.hasModeratorRole() {
+                postProductCarouselView(post)
+            
+                if viewModel.canReview {
                     VStack(spacing: 16) {
                         Rectangle()
                             .fill(Color(viewConfig.theme.baseColorShade4))
@@ -47,7 +50,7 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 }
             }
         }
-        .padding(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
+        .padding(EdgeInsets(top: 8, leading: 0, bottom: 12, trailing: 0))
         .background(Color(viewConfig.theme.backgroundColor))
         .updateTheme(with: viewConfig)
     }
@@ -64,16 +67,9 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 }
             
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(post.displayName)
-                        .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
-                        .lineLimit(1)
-                        .onTapGesture {
-                            goToUserProfilePage(post.postedUserId)
-                        }
-                }
+                authorDisplayNameLabel
                 
-                Text("\(post.timestamp)\(post.isEdited ? " (edited)" : "")")
+                Text("\(post.timestamp)\(post.isEdited ? " \(AmityLocalizedStringSet.Comment.editedText.localizedString)" : "")")
                     .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade1)))
                     .isHidden(viewConfig.isHidden(elementId: .timestamp))
                 
@@ -94,22 +90,23 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 })
                 .buttonStyle(BorderlessButtonStyle())
                 .bottomSheet(isShowing: $showBottomSheet, height: .contentSize) {
-                    getItemView(AmityIcon.trashBinIcon.getImageResource(), text: "Delete post", isDestructive: true)
+                    getItemView(AmityIcon.trashBinIcon.getImageResource(), text: AmityLocalizedStringSet.Social.deletePostBottomSheetTitle.localizedString, isDestructive: true)
                         .padding(.bottom, 32)
                         .onTapGesture {
                             Task { @MainActor in
                                 do {
                                     showBottomSheet.toggle()
                                     try await viewModel.deletePost()
-                                    Toast.showToast(style: .success, message: "Post deleted.")
+                                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.postDeletedToastMessage.localizedString)
                                 } catch {
-                                    Toast.showToast(style: .warning, message: "Failed to delete post.")
+                                    Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.postDeleteError.localizedString)
                                 }
                             }
                         }
                 }
             }
         }
+        .padding(EdgeInsets(top: 8, leading: 12, bottom: 0, trailing: 12))
     }
     
     
@@ -125,8 +122,6 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 postContentTextView()
                 
                 PostContentMediaView(post: post, viewConfig: viewConfig)
-                .frame(height: 328)
-                .clipShape(RoundedCorner(radius: 8))
                 
             case .file:
                 EmptyView()
@@ -160,11 +155,26 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 
                 PostContentLiveStreamView(post: post)
                     .padding([.leading, .trailing, .top], -16)
-                
+            
+            case .room:
+                roomPostContentTextView()
+
+                PostContentLiveStreamView(post: post)
+                    .padding([.leading, .trailing, .top], -16)
+
+            case .event:
+                postContentTextView()
+
+                PostContentEventView(post: post) { event in
+                    let vc = AmitySwiftUIHostingController(rootView: AmityEventDetailPage(event: event))
+                    host.controller?.navigationController?.pushViewController(vc, animated: true)
+                }
+
             case .unknown:
                 EmptyView()
             }
         }
+        .padding(.horizontal, 16)
     }
     
     
@@ -181,16 +191,18 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 
                 // Post text content
                 if !post.text.isEmpty {
-                    ExpandableText(post.text, metadata: post.metadata, mentionees: post.mentionees, onTapMentionee: { userId in
+                    ExpandableText(post.text, metadata: post.metadata, mentionees: post.mentionees, productTags: post.textProductTags, links: post.links, onTapMentionee: { userId in
                         goToUserProfilePage(userId)
+                    }, onTapProductTag: { productId in
+                        openProductWebView(productId: productId)
                     })
                     .lineLimit(8)
-                    .moreButtonText("...See more")
+                    .moreButtonText(AmityLocalizedStringSet.Social.expandableTextSeeMore.localizedString)
                     .font(AmityTextStyle.body(.clear).getFont())
                     .foregroundColor(Color(viewConfig.theme.baseColor))
                     .backgroundColor(Color(viewConfig.theme.backgroundColor))
                     .attributedColor(viewConfig.theme.highlightColor)
-                    .moreButtonColor(Color(viewConfig.theme.primaryColor))
+                    .moreButtonColor(Color(UIColor.defaultMoreButtonColor(viewConfig: viewConfig, colorScheme: colorScheme)))
                     .expandAnimation(.easeOut(duration: 0.25))
                     .lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,6 +211,14 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
         }
     }
     
+    @ViewBuilder
+    private func postProductCarouselView(_ post: AmityPostModel) -> some View {
+        if !post.allProductTags.isEmpty {
+            AmityProductCarouselView(allProductTags: post.allProductTags, postId: post.postId)
+                .environmentObject(viewConfig)
+                .environmentObject(host)
+        }
+    }
     
     @ViewBuilder
     private func postReviewActionView(_ post: AmityPostModel) -> some View {
@@ -206,14 +226,14 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
             Rectangle()
                 .fill(Color(viewConfig.theme.primaryColor))
                 .overlay (
-                    Text(viewConfig.getText(elementId: .postAcceptButton) ?? "Accept")
+                    Text(viewConfig.getText(elementId: .postAcceptButton) ?? AmityLocalizedStringSet.Social.acceptButton.localizedString)
                         .applyTextStyle(.bodyBold(.white))
                 )
                 .cornerRadius(8)
                 .onTapGesture {
                     Task { @MainActor in
                         try await viewModel.approvePost()
-                        Toast.showToast(style: .success, message: "Post accepted.")
+                        Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.postAcceptedToast.localizedString)
                     }
                 }
                 .isHidden(viewConfig.isHidden(elementId: .postAcceptButton))
@@ -223,7 +243,7 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
             Rectangle()
                 .fill(.clear)
                 .overlay (
-                    Text(viewConfig.getText(elementId: .postDeclineButton) ?? "Decline")
+                    Text(viewConfig.getText(elementId: .postDeclineButton) ?? AmityLocalizedStringSet.Social.pendingPostDeclineButton.localizedString)
                         .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
                 )
                 .cornerRadius(8)
@@ -235,9 +255,9 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                     Task { @MainActor in
                         do {
                             try await viewModel.declinePost()
-                            Toast.showToast(style: .success, message: "Post declined.")
+                            Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.postDeclinedToast.localizedString)
                         } catch {
-                            Toast.showToast(style: .warning, message: "Failed to review post. Please try again.")
+                            Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.postReviewFailedToast.localizedString)
                         }
                     }
                 }
@@ -245,6 +265,7 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 .accessibilityIdentifier(AccessibilityID.Social.PendingPost.postDeclineButton)
         }
         .frame(height: 40)
+        .padding(.horizontal, 16)
     }
     
     @ViewBuilder
@@ -275,11 +296,53 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
                 if !description.isEmpty {
                     ExpandableText(description)
                         .lineLimit(8)
-                        .moreButtonText("...See more")
+                        .moreButtonText(AmityLocalizedStringSet.Social.expandableTextSeeMore.localizedString)
                         .font(AmityTextStyle.body(.clear).getFont())
                         .foregroundColor(Color(viewConfig.theme.baseColor))
-                        .attributedColor(viewConfig.theme.primaryColor)
-                        .moreButtonColor(Color(viewConfig.theme.primaryColor))
+                        .attributedColor(UIColor.defaultAttributeColor(viewConfig: viewConfig, colorScheme: colorScheme))
+                        .moreButtonColor(Color(UIColor.defaultMoreButtonColor(viewConfig: viewConfig, colorScheme: colorScheme)))
+                        .expandAnimation(.easeOut(duration: 0.25))
+                        .lineSpacing(5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 16)
+                }
+            }
+        }
+    }
+    
+    @ViewBuilder
+    private func roomPostContentTextView() -> some View {
+        if let room = post.room {
+            
+            VStack(spacing: 0) {
+                let title = room.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let description = room.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                
+                if !title.isEmpty {
+                    
+                    if #available(iOS 15, *) {
+                        let highlightedTitle = title.highlight(mentions: nil, highlightLink: true, highlightAttributes: [.foregroundColor: viewConfig.theme.primaryColor, .font: UIFont.systemFont(ofSize: AmityTextStyle.bodyBold(.white).getStyle().fontSize, weight: .semibold)])
+                        Text(highlightedTitle)
+                            .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, description.isEmpty ? 16 : 20)
+                        
+                    } else {
+                        Text(title)
+                            .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, description.isEmpty ? 16 : 20)
+                    }
+                }
+                
+                if !description.isEmpty {
+                    ExpandableText(description)
+                        .lineLimit(8)
+                        .moreButtonText(AmityLocalizedStringSet.Social.expandableTextSeeMore.localizedString)
+                        .font(AmityTextStyle.body(.clear).getFont())
+                        .foregroundColor(Color(viewConfig.theme.baseColor))
+                        .attributedColor(UIColor.defaultAttributeColor(viewConfig: viewConfig, colorScheme: colorScheme))
+                        .moreButtonColor(Color(UIColor.defaultMoreButtonColor(viewConfig: viewConfig, colorScheme: colorScheme)))
                         .expandAnimation(.easeOut(duration: 0.25))
                         .lineSpacing(5)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -307,65 +370,68 @@ public struct AmityPendingPostContentComponent: AmityComponentView {
         .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
     }
     
+    private func openProductWebView(productId: String) {
+        guard let productTag = post.textProductTags?.first(where: { $0.productId == productId }),
+              let url = URL(string: productTag.object.productUrl) else { return }
+        let context = AmityGlobalBehavior.Context(host: nil, product: productTag.object)
+        AmityUIKit4Manager.behaviour.globalBehavior?.onPostProductTagClick(context: context)
+    }
+
     private func goToUserProfilePage(_ userId: String) {
         let context = AmityPendingPostContentComponentBehavior.Context(component: self, userId: userId)
         AmityUIKitManagerInternal.shared.behavior.pendingPostContentComponentBehavior?.goToUserProfilePage(context: context)
     }
+    
+    @ViewBuilder
+    var authorDisplayNameLabel: some View {
+        HStack(spacing: 8) {
+            Text(post.displayName)
+                .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
+                .lineLimit(1)
+                .onTapGesture {
+                    self.goToUserProfilePage(post.postedUserId)
+                }
+            
+            if post.isFromBrand {
+                Image(AmityIcon.brandBadge.imageResource)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .padding(.leading, -4)
+                    .opacity(post.isFromBrand ? 1 : 0)
+            }
+        }
+    }
 }
 
 class AmityPendingPostContentComponentViewModel: ObservableObject {
-    @Published var previewLinkData: (url: URL?, metadata: LPLinkMetadata?, image: UIImage?, loaded: Bool) = (nil, nil, nil, false)
     private let postManager = PostManager()
     private let post: AmityPostModel
-    
+
+    @Published var canReview = false
+
     init(_ post: AmityPost) {
         self.post = AmityPostModel(post: post)
+        checkReviewPermission()
     }
-    
-    @MainActor
-    func getPreviewlinkData() async {
-        let urls = AmityPreviewLinkWizard.shared.detectLinks(input: post.text)
-        
-        guard urls.count > 0 else {
-            previewLinkData.url = nil
-            return
-        }
-        
-        previewLinkData.loaded = false
-        previewLinkData.url = urls[0]
-        previewLinkData.metadata = await AmityPreviewLinkWizard.shared.getMetadata(url: urls[0])
-        previewLinkData.loaded = true
-        
-        previewLinkData.metadata?.imageProvider?.loadObject(ofClass: UIImage.self, completionHandler: { [weak self] image, error in
+
+    private func checkReviewPermission() {
+        guard let communityId = post.targetCommunity?.communityId else { return }
+        Task { @MainActor [weak self] in
             guard let self else { return }
-            
-            DispatchQueue.main.async {
-                if let image = image as? UIImage {
-                    self.previewLinkData.image = image
-                }
-            }
-        })
+            self.canReview = await CommunityPermissionChecker.hasReviewCommunityPostPermission(communityId: communityId)
+        }
     }
-    
-    @discardableResult
-    func approvePost() async throws -> Bool {
+
+    func approvePost() async throws {
         try await postManager.approvePost(postId: post.postId)
     }
-    
-    @discardableResult
-    func declinePost() async throws -> Bool {
+
+    func declinePost() async throws {
         try await postManager.declinePost(postId: post.postId)
     }
-    
-    @discardableResult
-    func deletePost() async throws -> Bool {
+
+    func deletePost() async throws {
         try await postManager.deletePost(withId: post.postId)
-    }
-    
-    func hasModeratorRole() -> Bool {
-        if let communityMember = post.targetCommunity?.membership.getMember(withId: AmityUIKitManagerInternal.shared.currentUserId) {
-            return communityMember.hasModeratorRole
-        }
-        return false
     }
 }

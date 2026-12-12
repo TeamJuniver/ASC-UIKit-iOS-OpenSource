@@ -10,7 +10,9 @@ import AmitySDK
 
 struct AmityFeedAdContentComponent: View {
     
-    @StateObject private var viewConfig: AmityViewConfigController = AmityViewConfigController(pageId: nil, componentId: .postContentComponent)
+    @StateObject private var viewConfig: AmityViewConfigController = // Ads owned only the story ad. Scoping this to post_content meant
+    // switching Ads off left it on screen, and switching Post off took it away.
+    AmityViewConfigController(pageId: nil, componentId: .postAd)
     
     @State private var showAdInfo = false
     
@@ -38,7 +40,8 @@ struct AmityFeedAdContentComponent: View {
         HStack(alignment: .top, spacing: 0) {
             
             HStack(spacing: 0) {
-                AsyncImage(placeholder: AmityIcon.adAvatarPlaceholder.imageResource, url: URL(string: ad.advertiser?.avatar?.fileURL ?? ""))
+                AsyncImage(placeholderView: { adAvatarPlaceholderView(viewConfig: viewConfig, size: 32) },
+                           url: URL(string: ad.advertiser?.avatar?.fileURL ?? ""))
                     .frame(width: 32.0, height: 32.0)
                     .background(Color(viewConfig.theme.primaryColor.blend(.shade2)))
                     .clipShape(Circle())
@@ -124,20 +127,26 @@ struct AmityFeedAdContentComponent: View {
             }
             .padding(.horizontal, 16)
             
-            KFImage.url(URL(string: ad.image1_1?.largeFileURL ?? ""))
-                .placeholder({
-                    Image(AmityIcon.adAvatarPlaceholder.imageResource)
+            // Ad assets are not guaranteed to be square, so the 1:1 slot is
+            // rendered into a fixed square box and center cropped.
+            Color.clear
+                .overlay(
+                    KFImage.url(URL(string: ad.image1_1?.largeFileURL ?? ""))
+                        .placeholder({
+                            Image(AmityIcon.adAvatarPlaceholder.imageResource)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                        })
+                        .loadDiskFileSynchronously()
+                        .cacheMemoryOnly()
+                        .fade(duration: 0.25)
                         .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .background(Color.red.opacity(0.1))
-                        .cornerRadius(8)
-                        .padding(.vertical, 8)
-                })
-                .loadDiskFileSynchronously()
-                .cacheMemoryOnly()
-                .fade(duration: 0.25)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
+                        .aspectRatio(contentMode: .fill)
+                )
+                .compositingGroup()
+                .clipped()
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
                 .background(Color.red.opacity(0.1))
                 .cornerRadius(8)
                 .padding(.vertical, 8)

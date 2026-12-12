@@ -27,7 +27,7 @@ public struct AmityCommunitySettingPage: AmityPageView {
             navigationBarView
                 .padding([.top, .bottom], 16)
             
-            Text(AmityLocalizedStringSet.Social.communitySettingBasicInfoTitle.localizedString)
+            Text(AmityLocalizedStringSet.Social.communityInformationOptionTitle.localizedString)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColor)))
                 .frame(maxWidth: .infinity, alignment: .leading)
             
@@ -52,11 +52,12 @@ public struct AmityCommunitySettingPage: AmityPageView {
             
             /// Community member pending Invitations setting
             if viewModel.shouldShowPendingInvitations {
-                getItemView(AmityIcon.pendingInvitationIcon.getImageResource(), "Pending invitations")
+                getItemView(AmityIcon.pendingInvitationIcon.getImageResource(), AmityLocalizedStringSet.Social.communitySettingPendingInvitations.localizedString)
                     .onTapGesture {
                         AmityUIKitManagerInternal.shared.behavior.communitySettingPageBehavior?.goToPendingInvitationsPage(getPageBehaviorContext())
                     }
-                
+                    .accessibilityIdentifier(AccessibilityID.Social.CommunitySettings.pendingInvitations)
+
                 Rectangle()
                     .fill(Color(viewConfig.theme.baseColorShade4))
                     .frame(height: 1)
@@ -109,7 +110,9 @@ public struct AmityCommunitySettingPage: AmityPageView {
                     }
                     .onAppear {
                         /// Check notification setting to update the on/off status on view appeared...
-                        viewModel.isSocialNetworkEnabled(nil)
+                        Task {
+                            await viewModel.isSocialNetworkEnabled()
+                        }
                     }
                     .isHidden(viewConfig.isHidden(elementId: .notifications))
                     .accessibilityIdentifier(AccessibilityID.Social.CommunitySettings.notifications)
@@ -127,11 +130,13 @@ public struct AmityCommunitySettingPage: AmityPageView {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         if viewModel.community.membersCount == 1 {
-                            let alertController = UIAlertController(title: AmityLocalizedStringSet.Social.communitySettingLeaveCommunityAlertTitle.localizedString, message: "As you’re the last moderator and member, leaving will also close this community. All posts shared in community will be deleted. This cannot be undone.", preferredStyle: .alert)
+                            let alertController = UIAlertController(title: AmityLocalizedStringSet.Social.communitySettingLeaveCommunityAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.communitySettingLeaveAlertMessage.localizedString, preferredStyle: .alert)
                             let cancelAction = UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .cancel)
                             
-                            let confirmAction = UIAlertAction(title: AmityLocalizedStringSet.General.leave.localizedString, style: .destructive) { _ in
-                                closeCommunity()
+                            let confirmAction = UIAlertAction(title: AmityLocalizedStringSet.Social.leave.localizedString, style: .destructive) { _ in
+                                Task {
+                                    await closeCommunity()
+                                }
                             }
                             alertController.addAction(cancelAction)
                             alertController.addAction(confirmAction)
@@ -148,7 +153,7 @@ public struct AmityCommunitySettingPage: AmityPageView {
                             
                             let alertController = UIAlertController(title: alertTitle, message: alertMessage, preferredStyle: .alert)
                             let cancelAction = UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .cancel)
-                            let confirmAction = UIAlertAction(title: AmityLocalizedStringSet.General.leave.localizedString, style: .destructive) { _ in
+                            let confirmAction = UIAlertAction(title: AmityLocalizedStringSet.Social.leave.localizedString, style: .destructive) { _ in
                                 leaveCommunity()
                             }
                             alertController.addAction(cancelAction)
@@ -181,7 +186,9 @@ public struct AmityCommunitySettingPage: AmityPageView {
                     let alertController = UIAlertController(title: AmityLocalizedStringSet.Social.communitySettingCloseCommunityAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.communitySettingCloseCommunityAlertMessage.localizedString, preferredStyle: .alert)
                     let cancelAction = UIAlertAction(title: AmityLocalizedStringSet.General.cancel.localizedString, style: .cancel)
                     let confirmAction = UIAlertAction(title: AmityLocalizedStringSet.General.confirm.localizedString, style: .destructive) { _ in
-                        closeCommunity()
+                        Task {
+                            await closeCommunity()
+                        }
                     }
                     alertController.addAction(cancelAction)
                     alertController.addAction(confirmAction)
@@ -264,11 +271,11 @@ public struct AmityCommunitySettingPage: AmityPageView {
     
     
     private func leaveCommunity() {
-        Toast.showToast(style: .loading, message: "Leaving the community.")
+        Toast.showToast(style: .loading, message: AmityLocalizedStringSet.Social.communitySettingLeavingToast.localizedString)
         Task { @MainActor in
             do {
                 try await viewModel.leaveCommunity()
-                Toast.showToast(style: .success, message: "Successfully leaved community!")
+                Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communitySettingLeaveSuccess.localizedString)
                 
                 // Pop to Community Profile Page
                 host.controller?.navigationController?.popToViewController(AmityCommunityProfilePage.self, animated: true)
@@ -277,7 +284,7 @@ public struct AmityCommunitySettingPage: AmityPageView {
                     Toast.hideToastIfPresented()
                     
                     let alertController = UIAlertController(title: AmityLocalizedStringSet.Social.communitySettingLeaveCommunityFailedAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.communitySettingLeaveCommunityFailedAlertMessage.localizedString, preferredStyle: .alert)
-                    let okAction = UIAlertAction(title: AmityLocalizedStringSet.General.okay.localizedString, style: .cancel)
+                    let okAction = UIAlertAction(title: AmityLocalizedStringSet.Chat.okButton.localizedString, style: .cancel)
                     alertController.addAction(okAction)
                     host.controller?.present(alertController, animated: true)
                     
@@ -289,17 +296,19 @@ public struct AmityCommunitySettingPage: AmityPageView {
         }
     }
     
-    
-    private func closeCommunity() {
-        Toast.showToast(style: .loading, message: "Closing the community.")
-        viewModel.deleteCommunity() { error in
-            if let error {
-                Toast.showToast(style: .warning, message: error.localizedDescription)
-                return
-            }
+    @MainActor
+    private func closeCommunity() async {
+        Toast.showToast(style: .loading, message: AmityLocalizedStringSet.Social.communitySettingClosingToast.localizedString)
+        do {
+            try await viewModel.deleteCommunity()
+        
             
-            Toast.showToast(style: .success, message: "Successfully closed community!")
+            Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communitySettingCloseSuccess.localizedString)
             host.controller?.navigationController?.popToRootViewController(animated: true)
+
+        } catch {
+            Toast.showToast(style: .warning, message: error.localizedDescription)
+
         }
     }
     

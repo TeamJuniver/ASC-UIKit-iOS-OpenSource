@@ -139,6 +139,22 @@ public final class AmityUIKit4Manager {
         return Bundle(for: self)
     }
     
+    /// Custom asset bundle provided by the user to override UIKit4 images
+    static var customAssetBundle: Bundle?
+    
+    /// Sets a custom asset bundle for overriding UIKit4 images.
+    ///
+    /// Use this to provide your own assets in place of UIKit4's defaults.
+    /// Your custom image will only be loaded if the image name does not exist in the UIKit4 bundle.
+    ///
+    /// - Note: If you provide an image with the same name as a UIKit4 default asset,
+    ///   the UIKit4 version will take priority and your custom image will not be used.
+    ///
+    /// - Parameter bundle: The bundle containing your custom assets
+    public static func setCustomAssetBundle(bundle: Bundle) {
+        customAssetBundle = bundle
+    }
+
     /// Sets a custom configuration JSON file to override the default bundled config.
     ///
     /// Use this method to provide a custom configuration JSON file from your app's bundle.
@@ -151,6 +167,64 @@ public final class AmityUIKit4Manager {
     /// ```
     ///
     /// - Parameter filePath: The absolute file path to the configuration JSON file.
+    // MARK: Phase 1 module flags
+
+    /// The Phase 1 modules and what each is sold with.
+    ///
+    /// A host that offers its own module switches has to render the bundle rules
+    /// — "Post needs Community" — and the alternative was a second copy of the
+    /// graph in the sample app. These are the catalog's rules, from the network's
+    /// module settings, the same ones the gate applies: with no settings row yet
+    /// every entry is empty, because nothing cascades until the rules arrive.
+    public static var moduleRequirements: [String: (all: [String], any: [String])] {
+        Dictionary(uniqueKeysWithValues: AmityUIKitFeature.allCases.map {
+            ($0.rawValue, AmityUIKitConfigController.shared.moduleRequirement($0.rawValue))
+        })
+    }
+
+    // MARK: Public
+
+    /// Whether a module resolves on under the given switches, the catalog's bundle
+    /// rules applied — none until the network's module settings have been read.
+    ///
+    /// A pure function over a flag set the caller supplies, for a host rendering
+    /// its own switches. It knows nothing of grants and feeds nothing into the
+    /// gate; `isModuleAvailable` is the gate's answer (REQ-020).
+    public static func isModuleEnabled(_ key: String, under flags: [String: Bool]) -> Bool {
+        AmityUIKitConfigController.shared.resolveFeature(key, flags: flags)
+    }
+
+    /// Whether a module is available in this app.
+    ///
+    /// The network's plan is the only source that can withhold one — nothing
+    /// local can withhold or grant a module. This is the resolved answer over
+    /// the entitlement, with the catalog's prerequisite rules applied, which is
+    /// the same question every gated page, component and element already asks.
+    /// So a host reading it sees exactly what the UIKit will do.
+    ///
+    /// Synchronous and free of I/O by contract (REQ-019): it is read while views
+    /// are being built, and it never reads the store — the snapshot is rebuilt
+    /// when the SDK posts `AmityModuleSettings.didUpdateNotification`.
+    ///
+    /// Distinct from `isModuleEnabled(_:under:)`, which is a pure function over
+    /// flags a caller supplies and knows nothing of entitlements — for a host
+    /// rendering its own switches.
+    public static func isModuleAvailable(_ feature: AmityUIKitFeature) -> Bool {
+        AmityUIKitConfigController.shared.isFeatureEnabled(feature)
+    }
+
+    /// The same answer with its reason. `notGranted` is about this module;
+    /// `prerequisiteUnavailable` is about another one, and names every
+    /// prerequisite that would have satisfied it.
+    public static func moduleAvailability(_ feature: AmityUIKitFeature) -> AmityUIKitModuleAvailability {
+        AmityUIKitConfigController.shared.moduleAvailability(feature)
+    }
+
+    /// Every module this UIKit gates, for a host rendering a settings screen.
+    public static var moduleAvailability: [AmityUIKitModuleAvailability] {
+        AmityUIKitConfigController.shared.moduleAvailabilities()
+    }
+
     public static func setConfigFile(_ filePath: String) {
         AmityUIKitConfigController.shared.setConfigFile(filePath)
     }
@@ -183,6 +257,11 @@ final class AmityUIKitManagerInternal: NSObject {
         }
         return client
     }
+
+    /// The client if `setup(_:)` has run, nil otherwise — for reads that are
+    /// legitimately reachable before setup and must answer "unknown" then,
+    /// not crash. `client` above is for code that cannot run without one.
+    var clientIfSetUp: AmityClient? { _client }
     
     var env: [String: Any] = [:]
     
@@ -192,30 +271,35 @@ final class AmityUIKitManagerInternal: NSObject {
     
     private override init() {
         super.init()
+        AmityLog.logLevel = .all
+        print("-- ** AmityUIKit Version: \(BuildInfo.version) Build: \(BuildInfo.gitHash) ** --")
         setupUIKitBehaviour()
     }
     
     // MARK: - Setup functions
     
     func setup(_ apiKey: String, region: AmityRegion) {
+        AmityLog.logLevel = .all
         guard let client = try? AmityClient(apiKey: apiKey, region: region) else { return }
         
         _client = client
         _client?.delegate = self
-        
+       
         verifyStoredConfigForCurrentApiKey()
     }
     
     func setup(_ apiKey: String, endpoint: AmityEndpoint) {
+        AmityLog.logLevel = .all
         guard let client = try? AmityClient(apiKey: apiKey, endpoint: endpoint) else { return }
         
         _client = client
         _client?.delegate = self
-        
+
         verifyStoredConfigForCurrentApiKey()
     }
     
     func setup(_ client: AmityClient) {
+        AmityLog.logLevel = .all
         _client = client
         _client?.delegate = self
         didUpdateClient()
@@ -232,6 +316,14 @@ final class AmityUIKitManagerInternal: NSObject {
                 Log.warn("Remote config error: \(error)")
             }
         }
+        // Every setup path lands here, which makes it the one place the gate can
+        // read the network's entitlements: the client exists by now. After the
+        // stale-network cleanup above, not before — a gate built from the
+        // previous network's answer would hold it for the whole launch. This
+        // registers for AmityModuleSettings.didUpdateNotification (once per
+        // process — a re-setup or network switch re-reads, it does not
+        // subscribe twice) and then reads. The UIKit never fetches this.
+        AmityUIKitConfigController.shared.refreshModuleEntitlements()
     }
     
     func syncNetworkConfig() async throws {
@@ -391,6 +483,13 @@ final class AmityUIKitManagerInternal: NSObject {
         
         let globalBehavior = AmityGlobalBehavior()
         behavior.globalBehavior = globalBehavior
+        
+        // Event
+        behavior.eventTargetSelectionPageBehavior = AmityEventTargetSelectionPageBehavior()
+        behavior.eventDetailPageBehavior = AmityEventDetailPageBehavior()
+        behavior.exploreEventFeedComponentBehavior = AmityExploreEventFeedComponentBehavior()
+        behavior.myEventFeedComponentBehavior = AmityMyEventFeedComponentBehavior()
+        behavior.eventSetupPageBehavior = AmityEventSetupPageBehavior()
     }
     
     func registerDevice(_ userId: String,
@@ -416,29 +515,33 @@ final class AmityUIKitManagerInternal: NSObject {
                                sessionHandler: SessionHandler) async throws {
         
         try await client.loginAsVisitor(authSignature: authSignature, authSignatureExpiresAt: authSignatureExpiresAt, sessionHandler: sessionHandler)
+        // Subscribe to visitor usage-limit events. SDK only emits for visitor/bot users.
+        AmityVisitorUsageLimitObserver.shared.start()
+        
         didUpdateClient()
     }
     
     func unregisterDevice() {
+        endAutoPlay()
         AmityFileCache.shared.clearCache()
+        AmityVisitorUsageLimitObserver.shared.stop()
         self._client?.logout()
     }
     
     func registerDeviceForPushNotification(_ deviceToken: String, completion: AmityRequestCompletion? = nil) {
         // It's possible that `deviceToken` can be changed while user is logging in.
         // To prevent user from registering notification twice, we will revoke the current one before register new one.
-
         Task { @MainActor in
             do {
                 await revokeDeviceTokens()
                 
-                let success = try await client.registerPushNotification(withDeviceToken: deviceToken)
-
-                if success, let currentUserId = _client?.currentUserId {
+                try await client.registerPushNotification(withDeviceToken: deviceToken)
+                
+                if let currentUserId = _client?.currentUserId {
                     // if register device successfully, binds device token to user id.
                     notificationTokenMap[currentUserId] = deviceToken
                 }
-                completion?(success, nil)
+                completion?(true, nil)
             } catch let error {
                 completion?(false, error)
             }
@@ -465,6 +568,7 @@ final class AmityUIKitManagerInternal: NSObject {
     
     @MainActor
     private func revokeDeviceTokens() async {
+        
         await withThrowingTaskGroup(of: Bool.self, body: { group in
             for (userId, _) in notificationTokenMap {
                 group.addTask {
@@ -475,10 +579,22 @@ final class AmityUIKitManagerInternal: NSObject {
         
     }
     
+    /// A login (or a client set up already logged in) starts a new session for the feed auto-play switch.
+    private func startAutoPlay() {
+        Task { @MainActor in FeedAutoPlaySwitch.shared.startSession() }
+    }
+    
+    /// Logout ends the feed auto-play session; auto-play stays off until the next login.
+    private func endAutoPlay() {
+        Task { @MainActor in FeedAutoPlaySwitch.shared.endSession() }
+    }
+    
     func didUpdateClient() {
+        startAutoPlay()
+
         // Update file repository to use in file service.
-        fileService.fileRepository = AmityFileRepository(client: client)
-        messageMediaService.fileRepository = AmityFileRepository(client: client)
+        fileService.fileRepository = AmityFileRepository()
+        messageMediaService.fileRepository = AmityFileRepository()
         
         let accessToken = self.client.accessToken ?? ""
         let authenticatedRequest = AnyModifier { request in
@@ -493,27 +609,18 @@ final class AmityUIKitManagerInternal: NSObject {
         
         // Initialize AdEngine so that we can start fetching ad settings here
         let _ = AdEngine.shared
-        
+
         Task {
             await fetchShareableLinkConfig()
         }
     }
     
-    func canShareLink(for type: ShareableLinkType) -> Bool {
-        guard let shareableLinkConfig else { return false }
-        
-        let pattern = shareableLinkConfig.patterns[type.patternKey] ?? ""
-        return !pattern.isEmpty
+    func canShareLink(for type: AmitySharableContentType) -> Bool {
+        return shareableLinkConfig?.isEnabled(type) ?? false
     }
-    
-    func generateShareableLink(for type: ShareableLinkType, id: String) -> String {
-        guard let shareableLinkConfig else { return "" }
-        
-        let domain = shareableLinkConfig.domain
-        let pattern = shareableLinkConfig.patterns[type.patternKey] ?? ""
-        
-        let finalPattern = pattern.replacingOccurrences(of: type.placeholderPattern, with: id)
-        return domain + finalPattern
+
+    func generateShareableLink(for type: AmitySharableContentType, id: String) -> String {
+        return shareableLinkConfig?.generateLink(type, referenceId: id) ?? ""
     }
     
     @MainActor
@@ -552,35 +659,3 @@ extension AmityClient {
     }
 }
 
-enum ShareableLinkType: String {
-    case post
-    case community
-    case livestream
-    case user
-    
-    var patternKey: String {
-        switch self {
-        case .post:
-            return "posts"
-        case .community:
-            return "communities"
-        case .livestream:
-            return "livestreams"
-        case .user:
-            return "users"
-        }
-    }
-    
-    var placeholderPattern: String {
-        switch self {
-        case .post:
-            return "{postId}"
-        case .community:
-            return "{communityId}"
-        case .user:
-            return "{userId}"
-        case .livestream:
-            return "{livestreamId}"
-        }
-    }
-}

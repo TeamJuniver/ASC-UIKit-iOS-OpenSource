@@ -10,14 +10,67 @@ import AmitySDK
 import UIKit
 import SwiftUI
 
+/// Link attached to a mention, hashtag or product tag so taps on it can be intercepted.
+/// It uses a private scheme so a tap that slips past an interceptor never opens a real website.
+enum AmityInternalLink: Equatable {
+    /// `userId` is empty for @All.
+    case mention(userId: String)
+    case hashtag(String)
+    case productTag(productId: String)
+
+    static let scheme = "amity-uikit"
+
+    // Values are escaped by hand: `URLComponents.queryItems` leaves `&`, `=` and `+` unescaped on older iOS.
+    private static let valueAllowedCharacters = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+
+    static func isInternal(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == scheme
+    }
+
+    var url: URL? {
+        let (host, name, value): (String, String, String) = switch self {
+        case .mention(let userId): ("mention", "userId", userId)
+        case .hashtag(let hashtag): ("hashtag", "text", hashtag)
+        case .productTag(let productId): ("producttag", "productId", productId)
+        }
+        guard let encodedValue = value.addingPercentEncoding(withAllowedCharacters: Self.valueAllowedCharacters) else { return nil }
+
+        var components = URLComponents()
+        components.scheme = Self.scheme
+        components.host = host
+        components.percentEncodedQueryItems = [URLQueryItem(name: name, value: encodedValue)]
+        return components.url
+    }
+
+    init?(url: URL) {
+        guard Self.isInternal(url),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+
+        func value(_ name: String) -> String? {
+            components.queryItems?.first { $0.name == name }?.value
+        }
+
+        switch components.host?.lowercased() {
+        case "mention":
+            guard let userId = value("userId") else { return nil }
+            self = .mention(userId: userId)
+        case "hashtag":
+            guard let hashtag = value("text") else { return nil }
+            self = .hashtag(hashtag)
+        case "producttag":
+            guard let productId = value("productId") else { return nil }
+            self = .productTag(productId: productId)
+        default:
+            return nil
+        }
+    }
+}
+
 /// Highlights mentions & links and returns AttributedString
 @available(iOS 15, *)
 class TextHighlighter {
-    public static let mentionURL: String = "https://www.amity.co/mentionuser/"
-    public static let hashtagURL: String = "https://www.amity.co/hashtag/"
-    
     // Helper Method
-    public static func getAttributedText(from message: MessageModel, highlightAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.systemBlue, .font: UIFont.systemFont(ofSize: 15)]) -> AttributedString {
+    public static func getAttributedText(from message: MessageModel, highlightAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.systemBlue, .font: UIFont.systemFont(ofSize: 15)], linkAttributes: [NSAttributedString.Key: Any]? = nil) -> AttributedString {
         let messageText = message.text
         
         var highlightedText = AttributedString(messageText)
@@ -30,7 +83,8 @@ class TextHighlighter {
         // If links is present, highlight links
         let links = detectLinks(in: messageText)
         if !links.isEmpty {
-            highlightedText = highlightLinks(links: links, in: highlightedText)
+            let resolvedLinkAttributes = linkAttributes ?? highlightAttributes
+            highlightedText = highlightLinks(links: links, in: highlightedText, attributes: resolvedLinkAttributes)
         }
         
         return highlightedText
@@ -55,6 +109,29 @@ class TextHighlighter {
         // Create attributed string
         let highlightedText = getMentionHighlightedAttributedText(in: text, mentions: mentions, mentionees: mentionees, highlightAttributes: highlightAttributes)
         return highlightedText
+    }
+    
+    // Returns attributed text where product tags are highlighted.
+    @discardableResult
+    static func highlightProductTags(_ attributedString: NSMutableAttributedString, productTags: [AmityProductTagModel], highlightAttributes: [NSAttributedString.Key: Any]) -> NSMutableAttributedString {
+        
+        for productTag in productTags {
+            // Skip highlighting for deleted or archived products
+            if productTag.object.isDeleted || productTag.object.status == .archived {
+                continue
+            }
+
+            let range = productTag.range
+
+            if range.location != NSNotFound && (range.location + range.length) <= attributedString.string.utf8.count {
+                var updatedAttributes = highlightAttributes
+                updatedAttributes[.link] = AmityInternalLink.productTag(productId: productTag.productId).url
+
+                attributedString.addAttributes(updatedAttributes, range: range)
+            }
+        }
+        
+        return attributedString
     }
     
     /// Highlights hashtags in NSMutableAttributedString based on hashtag models
@@ -87,8 +164,7 @@ class TextHighlighter {
             }
             
             // Add link attribute for hashtag tap handling
-            let hashtagURL = URL(string: "\(TextHighlighter.hashtagURL)\(hashtag.text)")
-            if let url = hashtagURL {
+            if let url = AmityInternalLink.hashtag(hashtag.text).url {
                 attributedString.addAttribute(.link, value: url, range: range)
             }
         }
@@ -97,59 +173,61 @@ class TextHighlighter {
     }
     
     public static func detectLinks(in text: String) -> [String] {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
-            return []
-        }
-        
-        let stringRange = NSRange(location: 0, length: text.count)
-        let linkMatches = detector.matches(in: text, options: [], range: stringRange)
-        
-        // Get all links
-        var links = [String]()
-        for linkMatch in linkMatches {
-            guard let swiftRange = Range(linkMatch.range, in: text) else { continue }
-            links.append(String(text[swiftRange]))
-        }
-        
-        return links
+        return AmityPreviewLinkWizard.shared.detectLinks(text: text)
     }
     
-    @available(iOS 15, *)
-    public static func highlightLinks(links: [String], in string: AttributedString, attributes: [NSAttributedString.Key: Any] = [.underlineStyle: Text.LineStyle(pattern: .solid), .foregroundColor : UIColor.systemBlue]) -> AttributedString {
+    public static func highlightLinks(links: [String], in string: AttributedString, attributes: [NSAttributedString.Key: Any] = [.underlineStyle: Text.LineStyle(pattern: .solid), .foregroundColor : UIColor.systemBlue], linkURLMap: [String: String] = [:]) -> AttributedString {
         var finalStr = string
-        
+
+        // `links` may contain the same URL multiple times when a post repeats a link.
+        // `range(of:)` always returns the first occurrence, so we track where the previous
+        // match for each link text ended and search only the remaining text after it. This
+        // ensures every occurrence gets highlighted, not just the first one.
+        var searchStart: [String: AttributedString.Index] = [:]
+
         for link in links {
-            let linkRange = finalStr.range(of: link) // Get attributed link here.
-            
-            // Note:
-            // Link without scheme does not get opened when tapping on it.
-            // So we modify the scheme when tapping upon link.
-            var finalLink = link
-            if !link.hasPrefix("http") && !link.hasPrefix("https://") {
-                finalLink = "https://" + link
+            let lowerBound = searchStart[link] ?? finalStr.startIndex
+            guard lowerBound < finalStr.endIndex,
+                  let linkRange = finalStr[lowerBound..<finalStr.endIndex].range(of: link) else { continue } // Get attributed link here.
+
+            // Advance the cursor so the next identical link maps to the following occurrence.
+            searchStart[link] = linkRange.upperBound
+
+            // Use URL from linkURLMap if available, otherwise use the link text itself
+            var finalLink = linkURLMap[link] ?? link
+            if !finalLink.hasPrefix("http") && !finalLink.hasPrefix("https://") {
+                finalLink = "https://" + finalLink
             }
-            
-            if let linkRange {
-                finalStr[linkRange].link = URL(string: finalLink)
-                finalStr[linkRange].underlineStyle = attributes[.underlineStyle] as? Text.LineStyle
-                finalStr[linkRange].foregroundColor = attributes[.foregroundColor] as? UIColor
-                finalStr[linkRange].font = attributes[.font] as? UIFont
-            }
+
+            finalStr[linkRange].link = URL(string: finalLink)
+            finalStr[linkRange].underlineStyle = attributes[.underlineStyle] as? Text.LineStyle
+            finalStr[linkRange].foregroundColor = attributes[.foregroundColor] as? UIColor
+            finalStr[linkRange].font = attributes[.font] as? UIFont
         }
-        
+
         return finalStr
     }
     
-    @available(iOS 15, *)
-    public static func highlightKeyword(keyword: String, in string: AttributedString, attributes: [NSAttributedString.Key: Any]) -> AttributedString {
-        
+    public static func highlightKeyword(keyword: String, in string: AttributedString, contentText: String, attributes: [NSAttributedString.Key: Any], hashtagAttributes: [NSAttributedString.Key: Any]? = nil, hashtagRanges: [NSRange] = []) -> AttributedString {
+
         var finalStr = string
-        
-        if let keywordRange = finalStr.range(of: keyword, options: [.caseInsensitive]) {
-            finalStr[keywordRange].font = attributes[.font] as? UIFont
-            finalStr[keywordRange].foregroundColor = attributes[.foregroundColor] as? UIColor
+        let nsContent = contentText as NSString
+        let pattern = NSRegularExpression.escapedPattern(for: keyword)
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return finalStr
         }
-        
+        let matches = regex.matches(in: contentText, options: [], range: NSRange(location: 0, length: nsContent.length))
+
+        for match in matches {
+            let matchRange = match.range
+            let isInHashtag = hashtagRanges.contains { NSIntersectionRange($0, matchRange).length > 0 }
+            let attrs = (isInHashtag ? hashtagAttributes : attributes) ?? attributes
+            guard let range = Range(matchRange, in: finalStr) else { continue }
+            finalStr[range].font = attrs[.font] as? UIFont
+            finalStr[range].foregroundColor = attrs[.foregroundColor] as? UIColor
+            finalStr[range].backgroundColor = attrs[.backgroundColor] as? UIColor
+        }
+
         return finalStr
     }
         
@@ -190,7 +268,7 @@ class TextHighlighter {
                 // Update link attribute of mention users to handle tap event
                 // SwiftUI need valid url so provide it
                 var updatedAttributes = mentionAttr.attributes
-                updatedAttributes[.link] = URL(string: "\(TextHighlighter.mentionURL)\(mentionAttr.userId)")
+                updatedAttributes[.link] = AmityInternalLink.mention(userId: mentionAttr.userId).url
                 
                 attributedString.addAttributes(updatedAttributes, range: mentionAttr.range)
             }

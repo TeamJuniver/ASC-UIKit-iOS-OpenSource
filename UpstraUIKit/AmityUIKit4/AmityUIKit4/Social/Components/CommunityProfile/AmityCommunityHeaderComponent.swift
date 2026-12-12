@@ -97,19 +97,19 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
             HStack(spacing: 0) {
                 Text(community.postsCount.formattedCountString)
                     .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
-                Text(community.postsCount == 1 ? "post" : "posts")
+                Text(community.postsCount == 1 ? AmityLocalizedStringSet.Social.communityPostLabelSingular.localizedString : AmityLocalizedStringSet.Social.communityPostLabelPlural.localizedString)
                     .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade2)))
                     .padding(.leading, 4)
                 
                 Rectangle().frame(width: 1, height: 20)
-                    .foregroundColor(Color(UIColor(hex: "#E5E5E5", alpha: 1)))
+                    .foregroundColor(Color(viewConfig.theme.baseColorShade4))
                     .padding(.horizontal, 16)
                 
                 HStack(spacing: 0) {
                     Text(community.membersCount.formattedCountString)
                         .applyTextStyle(.bodyBold(Color(viewConfig.theme.baseColor)))
                     
-                    Text(community.membersCount == 1 ? "member" : "members")
+                    Text(community.membersCount == 1 ? AmityLocalizedStringSet.Social.communityMemberLabelSingular.localizedString : AmityLocalizedStringSet.Social.communityMemberLabelPlural.localizedString)
                         .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade2)))
                         .padding(.leading, 4)
                 }                        
@@ -130,11 +130,18 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
                 .isHidden(viewConfig.isHidden(elementId: .communityJoinButton) || viewModel.pendingCommunityInvitation != nil)
                 .accessibilityIdentifier(AccessibilityID.Social.CommunityHeader.communityJoinButton)
 
-            AmityStoryTabComponent(type: .communityFeed(community.communityId))
-                .padding(.top, 8)
-                .padding(.bottom, 12)
-                .padding(.horizontal, 16)
-                .isHidden(!(!viewModel.stories.isEmpty || viewModel.hasStoryManagePermission))
+            
+            if viewModel.isStoryTabLoading {
+                SkeletonStoryTabComponent(radius: 56)
+                    .frame(height: 85)
+                    .padding(.bottom, 12)
+                    .padding(.horizontal, 12)
+            } else {
+                AmityStoryTabComponent(type: .communityFeed(community.communityId))
+                    .frame(height: 85)
+                    .padding(.bottom, 12)
+                    .isHidden(!(!viewModel.stories.isEmpty || viewModel.hasStoryManagePermission || !viewModel.roomPosts.isEmpty))
+            }
             
             // Pending Posts Banner
             pendingRequestsBanner
@@ -156,11 +163,11 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
                         do {
                             try await viewModel.joinCommunity()
                             
-                            let toastMessage = requiresJoinApproval ? "Requested to join. You will be notified once your request is accepted." : "You joined \(community.displayName)."
+                            let toastMessage = requiresJoinApproval ? AmityLocalizedStringSet.Social.communityJoinToastRequestSuccessMessage.localizedString : String(format: AmityLocalizedStringSet.Social.communityJoinToastSuccessMessage.localizedString, community.displayName)
                             Toast.showToast(style: .success, message: toastMessage)
                             
                         } catch {
-                            Toast.showToast(style: .warning, message: "Failed to join the community. Please try again.")
+                            Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communityJoinFailedToast.localizedString)
                         }
                     }
                 }
@@ -172,10 +179,10 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
                         .renderingMode(.template)
                         .scaledToFit()
                         .frame(width: 20, height: 20)
-                        .foregroundColor(Color(viewConfig.theme.backgroundColor))
+                        .foregroundColor(Color(AmityFixedColor.shared.white))
                     
                     Text(AmityLocalizedStringSet.Social.communityPageJoinTitle.localizedString)
-                        .applyTextStyle(.bodyBold(Color(viewConfig.theme.backgroundColor)))
+                        .applyTextStyle(.bodyBold(Color(AmityFixedColor.shared.white)))
                 }
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
@@ -196,7 +203,7 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
                         .scaledToFit()
                         .frame(width: 20, height: 20)
                     
-                    Text("Cancel request")
+                    Text(AmityLocalizedStringSet.Social.cancelRequest.localizedString)
                         .applyTextStyle(.bodyBold(Color(viewConfig.theme.secondaryColor)))
                 }
             }
@@ -210,22 +217,31 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
     var pendingRequestsBanner: some View {
         let shouldDefinitelyHideBanner = viewConfig.isHidden(elementId: .communityPendingPost) || viewModel.joinStatus != .joined
         
-        if community.hasModeratorRole {
-            let pendingRequestWord = WordsGrammar(count: viewModel.pendingPostCount + viewModel.joinRequestCount, singular: "Pending request", plural: "Pending requests")
-            BannerView(title: pendingRequestWord.value, message: getTextForPendingRequestBanner())
+        if viewModel.hasReviewPermission || viewModel.hasAddCommunityUserPermission {
+            let postsCount = community.isPostReviewEnabled ? viewModel.pendingPostCount : 0
+            let requestsCount = community.requiresJoinApproval ? viewModel.joinRequestCount : 0
+            let totalCount = postsCount + requestsCount
+            let pendingRequestTitle = totalCount == 1
+                ? AmityLocalizedStringSet.Social.communityPendingRequestSingular.localizedString
+                :                 AmityLocalizedStringSet.Social.communityPendingRequestPageTitle.localizedString
+            BannerView(title: pendingRequestTitle, message: getTextForPendingRequestBanner())
                 .isHidden(!viewModel.shouldShowPendingBanner || shouldDefinitelyHideBanner)
                 .onTapGesture {
-                    let selectedTab: AmityPendingRequestPageTab = (viewModel.pendingPostCount == 0 && viewModel.joinRequestCount > 0) ? .joinRequests : .pendingPosts
-                    
+                    let selectedTab: AmityPendingRequestPageTab = (postsCount == 0 && requestsCount > 0) ? .joinRequests : .pendingPosts
+
                     onPendingRequestBannerTap?(selectedTab)
                 }
+                .accessibilityIdentifier(AccessibilityID.Social.CommunityProfile.pendingRequestsBanner)
         } else {
-            let pendingRequestWord = WordsGrammar(count: viewModel.pendingPostCount, singular: "Pending request", plural: "Pending requests")
-            BannerView(title: pendingRequestWord.value, message: "Your posts are pending for review")
+            let pendingRequestTitle = viewModel.pendingPostCount == 1
+                ? AmityLocalizedStringSet.Social.communityPendingRequestSingular.localizedString
+                :                 AmityLocalizedStringSet.Social.communityPendingRequestPageTitle.localizedString
+            BannerView(title: pendingRequestTitle, message: AmityLocalizedStringSet.Social.communityPostsPendingReview.localizedString)
                 .isHidden(!viewModel.shouldShowPendingBanner || shouldDefinitelyHideBanner)
                 .onTapGesture {
                     onPendingRequestBannerTap?(.pendingPosts)
                 }
+                .accessibilityIdentifier(AccessibilityID.Social.CommunityProfile.pendingReviewBanner)
         }
     }
     
@@ -254,25 +270,31 @@ public struct AmityCommunityHeaderComponent: AmityComponentView {
     
     private func getTextForPendingRequestBanner() -> String {
         var values: [String] = []
-        
-        let postWord = WordsGrammar(count: viewModel.pendingPostCount, set: .post)
-        let requestWord = WordsGrammar(count: viewModel.joinRequestCount, singular: "join request", plural: "join requests")
-                
-        if viewModel.pendingPostCount > 0 {
-            let countValue = viewModel.pendingPostCount > 10 ? "10+" : "\(viewModel.pendingPostCount)"
+
+        let postsCount = community.isPostReviewEnabled ? viewModel.pendingPostCount : 0
+        let requestsCount = community.requiresJoinApproval ? viewModel.joinRequestCount : 0
+
+        let postWord = WordsGrammar(count: postsCount, set: .post)
+        let requestWord = requestsCount == 1
+            ? AmityLocalizedStringSet.Social.communityJoinRequestSingular.localizedString
+            : AmityLocalizedStringSet.Social.communityJoinRequestPlural.localizedString
+
+        if postsCount > 0 {
+            let countValue = postsCount > 10 ? "10+" : "\(postsCount)"
             values.append("\(countValue) \(postWord.value)")
         }
-        
-        if viewModel.joinRequestCount > 0 {
-            let countValue = viewModel.joinRequestCount > 10 ? "10+" : "\(viewModel.joinRequestCount)"
-            values.append("\(countValue) \(requestWord.value)")
+
+        if requestsCount > 0 {
+            let countValue = requestsCount > 10 ? "10+" : "\(requestsCount)"
+            values.append("\(countValue) \(requestWord)")
         }
-        
-        let totalRequestCount = viewModel.pendingPostCount + viewModel.joinRequestCount
-        let requireVerb = WordsGrammar(count: totalRequestCount, singular: "requires", plural: "require")
-        
+
+        let totalRequestCount = postsCount + requestsCount
         let combinedWords = values.joined(separator: " and ")
-        let finalText = combinedWords + " \(requireVerb.value) approval"
+        let approvalFormat = totalRequestCount == 1
+            ? AmityLocalizedStringSet.Social.communityPendingRequiresApproval.localizedString
+            : AmityLocalizedStringSet.Social.communityPendingRequireApproval.localizedString
+        let finalText = String(format: approvalFormat, combinedWords)
         return finalText
     }
     

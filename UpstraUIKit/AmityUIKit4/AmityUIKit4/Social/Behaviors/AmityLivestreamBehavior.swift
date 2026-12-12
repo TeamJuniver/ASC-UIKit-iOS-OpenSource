@@ -8,6 +8,7 @@
 import AmitySDK
 import SwiftUI
 
+@available(*, deprecated, message: "This navigation behavior is depracated & is no longer in use.")
 open class AmityLivestreamBehavior {
     
     public init() {}
@@ -17,7 +18,7 @@ open class AmityLivestreamBehavior {
     }
     
     open func createLivestreamPlayer(stream: AmityStream, client: AmityClient, isPlaying: Bool) -> any View {
-        return LivestreamPlayerView(stream: stream, client: client, isPlaying: isPlaying)
+        return EmptyView()
     }
     
 }

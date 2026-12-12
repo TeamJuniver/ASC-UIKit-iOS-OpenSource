@@ -39,6 +39,8 @@ public struct AmityCommunitySetupPage: AmityPageView {
     
     /// Community Avatar data
     @State private var showBottomSheet: Bool = false
+    @State private var showCameraDeniedAlert: Bool = false
+    @State private var openCameraAfterSheetDismiss: Bool = false
     @State private var showImagePicker:
     (isShown: Bool, mediaType: [UTType], sourceType: UIImagePickerController.SourceType) = (
         false, [UTType.image], .photoLibrary
@@ -48,24 +50,29 @@ public struct AmityCommunitySetupPage: AmityPageView {
     
     /// Community Name data
     @State private var nameTextFieldModel: InfoTextFieldModel = InfoTextFieldModel(
-        title: "Community name", placeholder: "Name your community", isMandatory: false,
+        title: AmityLocalizedStringSet.Social.communitySetupNameTitle.localizedString, placeholder: AmityLocalizedStringSet.Social.communitySetupNamePlaceholder.localizedString, isMandatory: false,
         maxCharCount: 30)
     @State private var isTextValid: Bool = true
     
     /// About data
     @State private var aboutTextFieldModel: InfoTextFieldModel = InfoTextFieldModel(
-        title: "About", placeholder: "Enter Description", isMandatory: false,
+        title: AmityLocalizedStringSet.Social.communitySetupAboutTitle.localizedString, placeholder: AmityLocalizedStringSet.Social.communitySetupAboutPlaceholder.localizedString, isMandatory: false,
         showOptionalTitle: true, isExpandable: true, maxCharCount: 180)
     
     /// Categories data
     @State private var categoryTextFieldModel = InfoTextFieldModel(
-        title: "Categories", placeholder: "Select Category", isMandatory: false,
+        title: AmityLocalizedStringSet.Social.communitySetupCategoryTitle.localizedString, placeholder: AmityLocalizedStringSet.Social.communitySetupCategoryPlaceholder.localizedString, isMandatory: false,
         showOptionalTitle: true)
     @State private var categoryText: String = ""
     
     /// Add Member data
-    @State private var selectedMembers: [AddMemberModel] = [AddMemberModel(type: .create)]
+    @State private var selectedMembers: [AddMemberModel] = []
     @State private var enableTouchEvent: Bool = true
+
+    private var currentUserModel: AmityUserModel? {
+        guard let user = AmityUIKitManagerInternal.shared.client.user?.snapshot else { return nil }
+        return AmityUserModel(user: user)
+    }
     
     /// Track data changes in editMode & create mode
     @State private var isExistingDataChanged: Bool = false
@@ -125,12 +132,16 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                         }
                                         
                                         Color.black
-                                            .opacity(0.25)
-                                        
-                                        Image(AmityIcon.cameraIcon.getImageResource())
+                                            .opacity(0.5)
+
+                                        // Always white — it sits on the fixed dark scrim,
+                                        // so baseInverseColor (black in light mode) is wrong here.
+                                        Image(AmityIcon.DesignSystem.cameraR.imageResource)
+                                            .renderingMode(.template)
                                             .resizable()
-                                            .scaledToFill()
-                                            .frame(width: 32, height: 28)
+                                            .scaledToFit()
+                                            .foregroundColor(.white)
+                                            .frame(width: 32, height: 32)
                                     }
                                 )
                                 .clipped()
@@ -173,7 +184,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                     HStack {
                                         let privacyTitle =
                                         viewConfig.getText(elementId: .communityPrivacyTitle)
-                                        ?? ""
+                                        ?? AmityLocalizedStringSet.Social.communitySetupPrivacyTitle.localizedString
                                         Text(privacyTitle)
                                             .applyTextStyle(
                                                 .titleBold(Color(viewConfig.theme.baseColor))
@@ -187,10 +198,10 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                     
                                     let publicTitle =
                                     viewConfig.getText(elementId: .communityPrivacyPublicTitle)
-                                    ?? ""
+                                    ?? AmityLocalizedStringSet.Social.communitySetupPrivacyPublicTitle.localizedString
                                     let publicDesc =
                                     viewConfig.getText(
-                                        elementId: .communityPrivacyPublicDescription) ?? ""
+                                        elementId: .communityPrivacyPublicDescription) ?? AmityLocalizedStringSet.Social.communitySetupPrivacyPublicDescription.localizedString
                                     let publicIcon = viewConfig.getImage(
                                         elementId: .communityPrivacyPublicIcon)
                                     PrivacyRadioButtonView(
@@ -211,9 +222,9 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                     PrivacyRadioButtonView(
                                         isSelected: draft.privacy == .privateAndVisible,
                                         icon: AmityIcon.globePrivateIcon.imageResource,
-                                        title: "Private & visible",
+                                        title: AmityLocalizedStringSet.Social.communitySetupPrivacyPrivateVisibleTitle.localizedString,
                                         description:
-                                            "Community is discoverable by anyone. Content is hidden from non-members."
+                                            AmityLocalizedStringSet.Social.communitySetupPrivacyPrivateVisibleDescription.localizedString
                                     )
                                     .onTapGesture {
                                         if pageMode == .create {
@@ -226,9 +237,9 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                         elementId: .communityPrivacyPrivateIcon)
                                     PrivacyRadioButtonView(
                                         isSelected: draft.privacy == .privateAndHidden,
-                                        icon: privateIcon, title: "Private & hidden",
+                                        icon: privateIcon, title: AmityLocalizedStringSet.Social.communitySetupPrivacyPrivateHiddenTitle.localizedString,
                                         description:
-                                            "Community and content are hidden from non-members, and cannot be discovered via search."
+                                            AmityLocalizedStringSet.Social.communitySetupPrivacyPrivateHiddenDescription.localizedString
                                     )
                                     .onTapGesture {
                                         if pageMode == .create {
@@ -246,7 +257,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                     .frame(height: 1)
                                 
                                 VStack(spacing: 16) {
-                                    let communityMembershipTitle = viewConfig.getText(elementId: .communityMembershipTitle) ?? ""
+                                    let communityMembershipTitle = viewConfig.getText(elementId: .communityMembershipTitle) ?? AmityLocalizedStringSet.Social.communitySetupMembershipTitle.localizedString
                                     HStack {
                                         Text(communityMembershipTitle)
                                             .applyTextStyle(
@@ -256,7 +267,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                     }
                                     
                                     HStack(spacing: 10) {
-                                        let commMembershipDescription = viewConfig.getText(elementId: .communityMembershipDescription) ?? ""
+                                        let commMembershipDescription = viewConfig.getText(elementId: .communityMembershipDescription) ?? AmityLocalizedStringSet.Social.communitySetupMembershipDescription.localizedString
                                         VStack(spacing: 6) {
                                             Text(commMembershipDescription)
                                                 .applyTextStyle(
@@ -264,7 +275,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
                                                 )
                                                 .frame(maxWidth: .infinity, alignment: .leading)
                                             
-                                            let commMembershipSubDescription = viewConfig.getText(elementId: .communityMembershipSubDescription) ?? ""
+                                            let commMembershipSubDescription = viewConfig.getText(elementId: .communityMembershipSubDescription) ?? AmityLocalizedStringSet.Social.communitySetupMembershipSubDescription.localizedString
                                             Text(commMembershipSubDescription)
                                             .applyTextStyle(
                                                 .caption(Color(viewConfig.theme.baseColorShade1))
@@ -320,52 +331,9 @@ public struct AmityCommunitySetupPage: AmityPageView {
             )
             
             if case .edit(let community) = pageMode {
-                editCommunityButtonView
-                    .onTapGesture {
-                        guard isExistingDataChanged else { return }
-                        
-                        let requiredConfirmations = draft.requiresConfirmationForPrivacyChanges(with: CommunityDraft(community: community))
-                        var isConfirmationAlertShown = false
-                        
-                        // Note:
-                        // We show maximum one confirmation alert (if required) for edit operation. Incase confirmation alert is not required, we continue with editing community
-                        for confirmation in requiredConfirmations {
-                            
-                            if confirmation == .pendingJoinRequests {
-                                guard viewModel.hasPendingJoinRequests else { continue }
-                                
-                                isConfirmationAlertShown = true
-                                showConfirmationAlert(type: .pendingJoinRequests) {
-                                    // Do nothing
-                                }
-                                
-                                // Once alert is shown, we break out of the loop
-                                break
-                            }
-                            
-                            if confirmation == .globalFeaturedPosts {
-                                guard viewModel.hasGlobalPinnedPost else { continue }
-                                
-                                isConfirmationAlertShown = true
-                                showConfirmationAlert(type: .globalFeaturedPosts) {
-                                    editCommunity(community)
-                                }
-                                
-                                // Once alert is shown, we break out of the loop
-                                break
-                            }
-                        }
-                        
-                        if !isConfirmationAlertShown {
-                            editCommunity(community)
-                        }
-                    }
+                editCommunityButtonView(community: community)
             } else {
                 createCommunityButtonView
-                    .onTapGesture {
-                        guard !draft.name.isEmpty else { return }
-                        createCommunity()
-                    }
             }
         }
         .onChange(of: imagePickerViewModel) { _ in
@@ -378,9 +346,10 @@ public struct AmityCommunitySetupPage: AmityPageView {
         .background(Color(viewConfig.theme.backgroundColor))
         .environmentObject(viewConfig)
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .bottomSheet(isShowing: $showBottomSheet, height: .fixed(180)) {
+        .bottomSheet(isShowing: $showBottomSheet, height: .fixed(180), onDismiss: openCameraIfRequested) {
             getBottomSheetView()
         }
+        .cameraPermissionDeniedAlert(isPresented: $showCameraDeniedAlert)
         .fullScreenCover(isPresented: $showImagePicker.isShown) {
             ImageVideoCameraPicker(
                 viewModel: imagePickerViewModel, mediaType: $showImagePicker.mediaType,
@@ -391,16 +360,21 @@ public struct AmityCommunitySetupPage: AmityPageView {
         .onAppear {
             host.controller?.navigationController?.isNavigationBarHidden = true
             
-            nameTextFieldModel.title = viewConfig.getText(elementId: .communityNameTitle) ?? ""
-            aboutTextFieldModel.title = viewConfig.getText(elementId: .communityAboutTitle) ?? ""
+            nameTextFieldModel.title = viewConfig.getText(elementId: .communityNameTitle) ?? AmityLocalizedStringSet.Social.communitySetupNameTitle.localizedString
+            aboutTextFieldModel.title = viewConfig.getText(elementId: .communityAboutTitle) ?? AmityLocalizedStringSet.Social.communitySetupAboutTitle.localizedString
             categoryTextFieldModel.title =
-            viewConfig.getText(elementId: .communityCategoryTitle) ?? ""
+            viewConfig.getText(elementId: .communityCategoryTitle) ?? AmityLocalizedStringSet.Social.communitySetupCategoryTitle.localizedString
         }
         .background(Color(viewConfig.theme.backgroundColor).ignoresSafeArea())
         .updateTheme(with: viewConfig)
     }
     
     private var navigationBarView: some View {
+        navigationBarContent
+            .keyboardTapOutsideSkip()
+    }
+
+    private var navigationBarContent: some View {
         HStack(spacing: 0) {
             Image(AmityIcon.closeIcon.getImageResource())
                 .renderingMode(.template)
@@ -426,8 +400,8 @@ public struct AmityCommunitySetupPage: AmityPageView {
             
             let title =
             pageMode == .create
-            ? viewConfig.getText(elementId: .title) ?? ""
-            : viewConfig.getText(elementId: .communityEditTitle) ?? ""
+            ? viewConfig.getText(elementId: .title) ?? AmityLocalizedStringSet.Social.communitySetupPageTitle.localizedString
+            : viewConfig.getText(elementId: .communityEditTitle) ?? AmityLocalizedStringSet.Social.communitySetupEditPageTitle.localizedString
             Text(title)
                 .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColor)))
                 .accessibilityIdentifier(AccessibilityID.Social.CommunitySetup.title)
@@ -439,6 +413,19 @@ public struct AmityCommunitySetupPage: AmityPageView {
         }
     }
     
+    private func openCameraIfRequested() {
+        guard openCameraAfterSheetDismiss else { return }
+        openCameraAfterSheetDismiss = false
+        CameraPermission.request { granted in
+            if granted {
+                showImagePicker.sourceType = .camera
+                showImagePicker.isShown = true
+            } else {
+                showCameraDeniedAlert = true
+            }
+        }
+    }
+
     @ViewBuilder
     private func getAddCategoryView() -> some View {
         if draft.categories.isEmpty {
@@ -479,7 +466,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
         } else {
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
-                    Text("Categories")
+                    Text(AmityLocalizedStringSet.Social.categoriesLabel.localizedString)
                         .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColor)))
                     
                     Spacer()
@@ -520,7 +507,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
     private func getAddMemberView(_ geometry: GeometryProxy) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack {
-                let addMemberTitle = viewConfig.getText(elementId: .communityAddMemberTitle) ?? ""
+                let addMemberTitle = viewConfig.getText(elementId: .communityAddMemberTitle) ?? AmityLocalizedStringSet.Social.communitySetupAddMemberTitle.localizedString
                 Text(addMemberTitle)
                     .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColor)))
                     .accessibilityIdentifier(
@@ -530,111 +517,58 @@ public struct AmityCommunitySetupPage: AmityPageView {
             }
             
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible()), count: 4),
+                columns: Array(repeating: GridItem(.flexible(maximum: 82), spacing: 4, alignment: .top), count: 4),
+                alignment: .leading,
+                spacing: 12,
                 content: {
+                    AddNewMemberView(
+                        elementId: .communityAddMemberButton,
+                        fallbackTitle: AmityLocalizedStringSet.Social.communitySetupAddMemberButton.localizedString
+                    )
+                    .onTapGesture {
+                        let selectedUsers = selectedMembers.compactMap { $0.user }
+
+                        let context = AmityCommunitySetupPageBehavior.Context(
+                            page: self, selectedUsers: selectedUsers,
+                            onUserAddedAction: { users in
+                                self.selectedMembers = users
+                                    .filter { !$0.isCurrentUser }
+                                    .map { AddMemberModel(user: $0, type: .user) }
+                            })
+                        AmityUIKitManagerInternal.shared.behavior
+                            .communitySetupPageBehavior?.goToAddMemberPage(context)
+                    }
+
+                    if let currentUser = currentUserModel {
+                        SelectedMemberView(
+                            member: AddMemberModel(user: currentUser, type: .user),
+                            onRemove: {}
+                        )
+                    }
+
                     ForEach(Array(selectedMembers.enumerated()), id: \.element.id) {
                         index, member in
-                        switch member.type {
-                            
-                        case .user:
-                            VStack(spacing: 8) {
-                                ZStack(alignment: .topTrailing) {
-                                    AmityUserProfileImageView(
-                                        displayName: member.user?.displayName
-                                        ?? AmityLocalizedStringSet.General.anonymous
-                                            .localizedString,
-                                        avatarURL: URL(string: member.user?.avatarURL ?? "")
-                                    )
-                                    .frame(width: 40, height: 40)
-                                    .clipShape(Circle())
-                                    
-                                    Circle()
-                                        .fill(.black.opacity(0.3))
-                                        .frame(width: 18, height: 18)
-                                        .overlay(
-                                            Image(AmityIcon.closeIcon.getImageResource())
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                                .frame(width: 18, height: 18)
-                                        )
-                                        .offset(x: 2, y: -3)
-                                        .onTapGesture {
-                                            selectedMembers.remove(at: index)
-                                        }
-                                }
-                                
-                                Text(member.user?.displayName ?? "Unknown")
-                                    .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 64, height: 68)
-                            
-                        case .create:
-                            VStack(spacing: 8) {
-                                Circle()
-                                    .fill(Color(viewConfig.theme.baseColorShade4))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Image(
-                                            viewConfig.getImage(
-                                                elementId: .communityAddMemberButton)
-                                        )
-                                        .renderingMode(.template)
-                                        .resizable()
-                                        .foregroundColor(Color(viewConfig.theme.baseColor))
-                                        .aspectRatio(contentMode: .fill)
-                                        .frame(width: 20, height: 20)
-                                        .accessibilityIdentifier(
-                                            AccessibilityID.Social.CommunitySetup
-                                                .communityAddMemberButton)
-                                    )
-                                
-                                let addMemberText =
-                                viewConfig.getText(elementId: .communityAddMemberButton) ?? ""
-                                Text(addMemberText)
-                                    .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 64, height: 68)
-                            .onTapGesture {
-                                let selectedUsers = selectedMembers.compactMap { member in
-                                    if let user = member.user {
-                                        return user
-                                    }
-                                    
-                                    return nil
-                                }
-                                
-                                let context = AmityCommunitySetupPageBehavior.Context(
-                                    page: self, selectedUsers: selectedUsers,
-                                    onUserAddedAction: { users in
-                                        self.selectedMembers = users.map({ user in
-                                            AddMemberModel(user: user, type: .user)
-                                        })
-                                        self.selectedMembers.append(.init(user: nil, type: .create))
-                                    })
-                                AmityUIKitManagerInternal.shared.behavior
-                                    .communitySetupPageBehavior?.goToAddMemberPage(context)
-                            }
+                        SelectedMemberView(member: member) {
+                            selectedMembers.remove(at: index)
                         }
                     }
                 })
         }
     }
-    
+
     private func getInviteMemberView(_ geometry: GeometryProxy) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack {
                 VStack(alignment: .leading, spacing: 8) {
                     let inviteMemberTitle =
-                    viewConfig.getText(elementId: .communityInviteMemberTitle) ?? ""
+                    viewConfig.getText(elementId: .communityInviteMemberTitle) ?? AmityLocalizedStringSet.Social.communityInviteMemberTitle.localizedString
                     Text(inviteMemberTitle)
                         .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColor)))
                         .accessibilityIdentifier(
                             AccessibilityID.Social.CommunitySetup.communityAddMemberTitle)
                     
                     let inviteMemberDesc =
-                    viewConfig.getText(elementId: .communityInviteMemberDescription) ?? ""
+                    viewConfig.getText(elementId: .communityInviteMemberDescription) ?? AmityLocalizedStringSet.Social.communityInviteMemberDescription.localizedString
                     Text(inviteMemberDesc)
                         .applyTextStyle(.caption(Color(viewConfig.theme.baseColorShade1)))
                 }
@@ -643,96 +577,40 @@ public struct AmityCommunitySetupPage: AmityPageView {
             }
             
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible()), count: 4),
+                columns: Array(repeating: GridItem(.flexible(maximum: 82), spacing: 4, alignment: .top), count: 4),
+                alignment: .leading,
+                spacing: 12,
                 content: {
+                    AddNewMemberView(
+                        elementId: .communityInviteMemberButton,
+                        fallbackTitle: AmityLocalizedStringSet.Social.communityInviteMemberButton.localizedString
+                    )
+                    .onTapGesture {
+                        let selectedUsers = selectedMembers.compactMap { $0.user }
+
+                        let context = AmityCommunitySetupPageBehavior.Context(
+                            page: self, selectedUsers: selectedUsers,
+                            onMemberInvitedAction: { users in
+                                self.selectedMembers = users
+                                    .filter { !$0.isCurrentUser }
+                                    .map { AddMemberModel(user: $0, type: .user) }
+                                self.host.controller?.presentedViewController?.dismiss(animated: true)
+                            })
+                        AmityUIKitManagerInternal.shared.behavior
+                            .communitySetupPageBehavior?.goToInviteMemberPage(context)
+                    }
+
+                    if let currentUser = currentUserModel {
+                        SelectedMemberView(
+                            member: AddMemberModel(user: currentUser, type: .user),
+                            onRemove: {}
+                        )
+                    }
+
                     ForEach(Array(selectedMembers.enumerated()), id: \.element.id) {
                         index, member in
-                        switch member.type {
-                            
-                        case .user:
-                            VStack(spacing: 8) {
-                                ZStack(alignment: .topTrailing) {
-                                    AmityUserProfileImageView(
-                                        displayName: member.user?.displayName
-                                        ?? AmityLocalizedStringSet.General.anonymous
-                                            .localizedString,
-                                        avatarURL: URL(string: member.user?.avatarURL ?? "")
-                                    )
-                                    .frame(width: 40, height: 40)
-                                    .clipShape(Circle())
-                                    
-                                    Circle()
-                                        .fill(.black.opacity(0.3))
-                                        .frame(width: 18, height: 18)
-                                        .overlay(
-                                            Image(AmityIcon.closeIcon.getImageResource())
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                                .frame(width: 18, height: 18)
-                                        )
-                                        .offset(x: 2, y: -3)
-                                        .onTapGesture {
-                                            selectedMembers.remove(at: index)
-                                        }
-                                }
-                                
-                                Text(member.user?.displayName ?? "Unknown")
-                                    .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 64, height: 68)
-                            
-                        case .create:
-                            VStack(spacing: 8) {
-                                Circle()
-                                    .fill(Color(viewConfig.theme.baseColorShade4))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Image(
-                                            viewConfig.getImage(
-                                                elementId: .communityInviteMemberButton)
-                                        )
-                                        .renderingMode(.template)
-                                        .resizable()
-                                        .foregroundColor(Color(viewConfig.theme.baseColor))
-                                        .aspectRatio(contentMode: .fill)
-                                        .frame(width: 20, height: 20)
-                                        .accessibilityIdentifier(
-                                            AccessibilityID.Social.CommunitySetup
-                                                .communityAddMemberButton)
-                                    )
-                                
-                                let inviteMemberText =
-                                viewConfig.getText(elementId: .communityInviteMemberButton)
-                                ?? ""
-                                Text(inviteMemberText)
-                                    .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 64, height: 68)
-                            .onTapGesture {
-                                let selectedUsers = selectedMembers.compactMap { member in
-                                    if let user = member.user {
-                                        return user
-                                    }
-                                    
-                                    return nil
-                                }
-                                
-                                let context = AmityCommunitySetupPageBehavior.Context(
-                                    page: self, selectedUsers: selectedUsers,
-                                    onMemberInvitedAction: { users in
-                                        self.selectedMembers.removeAll()
-                                        self.selectedMembers.append(.init(user: nil, type: .create))
-                                        self.selectedMembers.append(
-                                            contentsOf: users.map({ user in
-                                                AddMemberModel(user: user, type: .user)
-                                            }))
-                                        self.host.controller?.presentedViewController?.dismiss(animated: true)
-                                    })
-                                AmityUIKitManagerInternal.shared.behavior
-                                    .communitySetupPageBehavior?.goToInviteMemberPage(context)
-                            }
+                        SelectedMemberView(member: member) {
+                            selectedMembers.remove(at: index)
                         }
                     }
                 })
@@ -745,57 +623,85 @@ public struct AmityCommunitySetupPage: AmityPageView {
                 .fill(Color(viewConfig.theme.baseColorShade4))
                 .frame(height: 1)
             
-            Rectangle()
-                .fill(.blue)
-                .frame(height: 40)
-                .cornerRadius(4)
-                .overlay(
-                    Rectangle()
-                        .fill(Color(viewConfig.theme.primaryColor.blend(.shade3)))
-                        .isHidden(!draft.name.isEmpty)
-                )
-                .overlay(
-                    HStack(spacing: 8) {
-                        let communityCreateButtonImage = viewConfig.getImage(
-                            elementId: .communityCreateButton)
-                        Image(communityCreateButtonImage)
-                            .resizable()
-                            .renderingMode(.template)
-                            .foregroundColor(.white)
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 20.0, height: 20.0)
-                        
-                        let communityCreateButtonText =
-                        viewConfig.getText(elementId: .communityCreateButton) ?? ""
-                        Text(communityCreateButtonText)
-                            .applyTextStyle(.bodyBold(.white))
-                    }
-                )
-                .padding([.leading, .trailing], 16)
+            Button {
+                guard !draft.name.isEmpty else { return }
+                createCommunity()
+            } label: {
+                HStack(spacing: 8) {
+                    let communityCreateButtonImage = viewConfig.getImage(
+                        elementId: .communityCreateButton)
+                    Image(communityCreateButtonImage)
+                        .resizable()
+                        .renderingMode(.template)
+                        .foregroundColor(.white)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 20.0, height: 20.0)
+                    
+                    let communityCreateButtonText =
+                    viewConfig.getText(elementId: .communityCreateButton) ?? AmityLocalizedStringSet.Social.communitySetupCreateButton.localizedString
+                    Text(communityCreateButtonText)
+                        .applyTextStyle(.bodyBold(.white))
+                }
+            }
+            .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig))
+            .disabled(draft.name.isEmpty)
+            .padding(.horizontal, 16)
         }
         .accessibilityIdentifier(AccessibilityID.Social.CommunitySetup.communityCreateButton)
     }
     
-    private var editCommunityButtonView: some View {
+    private func editCommunityButtonView(community: AmityCommunity) -> some View {
         VStack(spacing: 16) {
             Rectangle()
                 .fill(Color(viewConfig.theme.baseColorShade4))
                 .frame(height: 1)
             
-            Rectangle()
-                .fill(.blue)
-                .frame(height: 40)
-                .cornerRadius(4)
-                .overlay(
-                    Rectangle()
-                        .fill(Color(viewConfig.theme.primaryColor.blend(.shade3)))
-                        .isHidden(isExistingDataChanged)
-                )
-                .overlay(
-                    Text(viewConfig.getText(elementId: .communityEditButton) ?? "Save")
-                        .applyTextStyle(.bodyBold(.white))
-                )
-                .padding([.leading, .trailing], 16)
+            Button {
+                guard isExistingDataChanged else { return }
+                
+                let requiredConfirmations = draft.requiresConfirmationForPrivacyChanges(with: CommunityDraft(community: community))
+                var isConfirmationAlertShown = false
+                
+                // Note:
+                // We show maximum one confirmation alert (if required) for edit operation. Incase confirmation alert is not required, we continue with editing community
+                for confirmation in requiredConfirmations {
+                    
+                    if confirmation == .pendingJoinRequests {
+                        guard viewModel.hasPendingJoinRequests else { continue }
+                        
+                        isConfirmationAlertShown = true
+                        showConfirmationAlert(type: .pendingJoinRequests) {
+                            // Do nothing
+                        }
+                        
+                        // Once alert is shown, we break out of the loop
+                        break
+                    }
+                    
+                    if confirmation == .globalFeaturedPosts {
+                        guard viewModel.hasGlobalPinnedPost else { continue }
+                        
+                        isConfirmationAlertShown = true
+                        showConfirmationAlert(type: .globalFeaturedPosts) {
+                            editCommunity(community)
+                        }
+                        
+                        // Once alert is shown, we break out of the loop
+                        break
+                    }
+                }
+                
+                if !isConfirmationAlertShown {
+                    editCommunity(community)
+                }
+            } label: {
+                Text(viewConfig.getText(elementId: .communityEditButton) ?? AmityLocalizedStringSet.Social.saveButton.localizedString)
+                    .applyTextStyle(.bodyBold(.white))
+
+            }
+            .buttonStyle(AmityPrimaryButtonStyle(viewConfig: viewConfig))
+            .disabled(!isExistingDataChanged)
+            .padding(.horizontal, 16)
         }
         .accessibilityIdentifier(AccessibilityID.Social.CommunitySetup.communityEditButton)
     }
@@ -804,21 +710,16 @@ public struct AmityCommunitySetupPage: AmityPageView {
     private func getBottomSheetView() -> some View {
         VStack(spacing: 28) {
             
-            let cameraTitle = viewConfig.getText(elementId: .cameraButton) ?? "Camera"
+            let cameraTitle = viewConfig.getText(elementId: .cameraButton) ?? AmityLocalizedStringSet.Social.cameraButton.localizedString
             let cameraImage = viewConfig.getImage(elementId: .cameraButton)
             getItemView(
                 image: cameraImage, title: cameraTitle,
                 onTapAction: {
-                    /// Delay opening picker view a bit to avoid conflicts of opening & closing fullScreenCover views
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        showImagePicker.sourceType = .camera
-                        showImagePicker.isShown = true
-                    }
-                    
+                    openCameraAfterSheetDismiss = true
                     showBottomSheet.toggle()
                 })
             
-            let photoTitle = viewConfig.getText(elementId: .imageButton) ?? "Photo"
+            let photoTitle = viewConfig.getText(elementId: .imageButton) ?? AmityLocalizedStringSet.Social.photoButton.localizedString
             let photoImage = viewConfig.getImage(elementId: .imageButton)
             getItemView(
                 image: photoImage, title: photoTitle,
@@ -871,7 +772,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
         }
         
         if case .create = pageMode {
-            isExistingDataChanged = draft.hasChanges(with: CommunityDraft()) || imagePickerViewModel.selectedImage != nil || selectedMembers.count > 1
+            isExistingDataChanged = draft.hasChanges(with: CommunityDraft()) || imagePickerViewModel.selectedImage != nil || !selectedMembers.isEmpty
         }
     }
     
@@ -904,11 +805,11 @@ public struct AmityCommunitySetupPage: AmityPageView {
                     // Set the updated stack
                     host.controller?.navigationController?.setViewControllers(
                         viewControllers, animated: true)
-                    Toast.showToast(style: .success, message: "Successfully created community!")
+                    Toast.showToast(style: .success, message: AmityLocalizedStringSet.Social.communitySetupCreateSuccess.localizedString)
                 }
                 
             } catch {
-                Toast.showToast(style: .warning, message: "Failed to create community!")
+                Toast.showToast(style: .warning, message: AmityLocalizedStringSet.Social.communitySetupCreateFailed.localizedString)
             }
             
             enableTouchEvent = true
@@ -941,7 +842,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
             } catch {
                 Toast.showToast(
                     style: .warning,
-                    message: "Failed to save your community profile. Please try again.")
+                    message: AmityLocalizedStringSet.Social.communitySetupSaveFailed.localizedString)
             }
             
             enableTouchEvent = true
@@ -954,6 +855,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
             title: AmityLocalizedStringSet.General.cancel.localizedString,
             style: .cancel)
         var actions: [UIAlertAction] = []
+        var preferredAction: UIAlertAction?
         
         switch type {
         case .pendingJoinRequests:
@@ -961,7 +863,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
                 title: AmityLocalizedStringSet.Social.pendingJoinRequestAlertTitle.localizedString, message: AmityLocalizedStringSet.Social.pendingJoinRequestAlertMessage.localizedString, preferredStyle: .alert)
             
             let confirmAction = UIAlertAction(
-                title: AmityLocalizedStringSet.General.okay.localizedString,
+                title: AmityLocalizedStringSet.Chat.okButton.localizedString,
                 style: .default) { action in
                     completion()
                 }
@@ -975,7 +877,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
             
             let confirmAction = UIAlertAction(
                 title: AmityLocalizedStringSet.General.confirm.localizedString,
-                style: .destructive
+                style: .default
             ) { action in
                 completion()
             }
@@ -984,6 +886,7 @@ public struct AmityCommunitySetupPage: AmityPageView {
                 title: title, message: message, preferredStyle: .alert)
             actions.append(cancelAction)
             actions.append(confirmAction)
+            preferredAction = confirmAction
         case .discard:
             let title =
             pageMode == .create
@@ -997,8 +900,8 @@ public struct AmityCommunitySetupPage: AmityPageView {
                 .localizedString
             let leaveAction = UIAlertAction(
                 title: pageMode == .create
-                ? AmityLocalizedStringSet.General.leave.localizedString
-                : AmityLocalizedStringSet.General.discard.localizedString,
+                ? AmityLocalizedStringSet.Social.leave.localizedString
+                : AmityLocalizedStringSet.Social.discard.localizedString,
                 style: .destructive
             ) { action in
                 completion()
@@ -1013,6 +916,97 @@ public struct AmityCommunitySetupPage: AmityPageView {
         actions.forEach { action in
             alertController.addAction(action)
         }
+        // preferredAction must be set after the action is added to the controller
+        alertController.preferredAction = preferredAction
         host.controller?.present(alertController, animated: true)
+    }
+    
+    // View showing invited/added members in a circular avatar.
+    struct SelectedMemberView: View {
+
+        @EnvironmentObject var viewConfig: AmityViewConfigController
+
+        let member: AddMemberModel
+        let onRemove: () -> Void
+
+        private var isCurrentUser: Bool { member.user?.isCurrentUser ?? false }
+
+        var body: some View {
+            VStack(spacing: 8) {
+                ZStack(alignment: isCurrentUser ? .bottomTrailing : .topTrailing) {
+                    AmityUserProfileImageView(displayName: member.user?.displayName
+                        ?? AmityLocalizedStringSet.General.anonymous
+                            .localizedString,
+                        avatarURL: URL(string: member.user?.avatarURL ?? "")
+                    )
+                    .frame(width: 40, height: 40)
+                    .clipShape(Circle())
+
+                    if isCurrentUser {
+                        AmityModeratorAvatarBadge(viewConfig: viewConfig)
+                    } else {
+                        Circle()
+                            .fill(.black.opacity(0.3))
+                            .frame(width: 18, height: 18)
+                            .overlay(
+                                Image(AmityIcon.closeIcon.imageResource)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .frame(width: 18, height: 18)
+                            )
+                            .offset(x: 2, y: -3)
+                            .onTapGesture {
+                                onRemove()
+                            }
+                    }
+                }
+
+                if isCurrentUser {
+                    Text(AmityLocalizedStringSet.Chat.CreateGroup.memberYouLabel.localizedString)
+                        .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
+                        .lineLimit(1)
+                } else {
+                    let isBrandUser = member.user?.isBrand ?? false
+                    UserDisplayNameLabel(name: member.user?.displayName ?? AmityLocalizedStringSet.General.unknown.localizedString, isBrand: isBrandUser, textStyle: .caption(Color(viewConfig.theme.baseColor)), spacing: 1)
+                }
+            }
+            .frame(width: 64, height: 68)
+        }
+    }
+    
+    struct AddNewMemberView: View {
+        @EnvironmentObject var viewConfig: AmityViewConfigController
+
+        let elementId: ElementId
+        let fallbackTitle: String
+
+        var body: some View {
+            VStack(spacing: 8) {
+                Circle()
+                    .fill(Color(viewConfig.theme.baseColorShade4))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(
+                            viewConfig.getImage(
+                                elementId: elementId)
+                        )
+                        .renderingMode(.template)
+                        .resizable()
+                        .foregroundColor(Color(viewConfig.theme.baseColor))
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 20, height: 20)
+                        .accessibilityIdentifier(
+                            AccessibilityID.Social.CommunitySetup
+                                .communityAddMemberButton)
+                    )
+
+                let title = viewConfig.getText(elementId: elementId) ?? fallbackTitle
+                Text(title)
+                    .applyTextStyle(.caption(Color(viewConfig.theme.baseColor)))
+                    .lineLimit(1)
+            }
+            .frame(width: 64, height: 68)
+            .contentShape(Rectangle())
+        }
     }
 }

@@ -36,43 +36,44 @@ struct ExploreComponentEmptyStateView: View {
                     .scaledToFit()
                     .frame(width: 160, height: 160)
                     
-                Text("No community yet")
+                Text(AmityLocalizedStringSet.Social.noCommunityYet.localizedString)
                     .applyTextStyle(.titleBold(Color(viewConfig.theme.baseColorShade2)))
                     .padding(.top, 24)
                 
-                Text("Let's create your own communities")
+                Text(AmityLocalizedStringSet.Social.noCommunityYetDescription.localizedString)
                     .applyTextStyle(.body(Color(viewConfig.theme.baseColorShade2)))
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
                 
-                Button {
-                    ImpactFeedbackGenerator.impactFeedback(style: .medium)
+                // Juniver: create-community button hidden; users must not create communities.
+//                Button {
+//                    ImpactFeedbackGenerator.impactFeedback(style: .medium)
                     
-                    action?()
-                } label: {
-                    HStack(spacing: 0) {
-                        Image(AmityIcon.plusIcon.imageResource)
-                            .resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .frame(width: 16, height: 16)
-                            .foregroundColor(Color(.white))
+//                    action?()
+//                } label: {
+//                    HStack(spacing: 0) {
+//                        Image(AmityIcon.plusIcon.imageResource)
+//                            .resizable()
+//                            .renderingMode(.template)
+//                            .scaledToFit()
+//                            .frame(width: 16, height: 16)
+//                            .foregroundColor(Color(.white))
                         
-                        Text("Create Community")
-                            .font(.body)
-                            .fontWeight(.semibold)
-                            .foregroundColor(Color(.white))
-                            .padding(.horizontal, 4)
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .frame(height: 40)
-                .background(Color(viewConfig.theme.primaryColor))
-                .cornerRadius(8, corners: .allCorners)
-                .padding(.top, 16)
+//                        Text(AmityLocalizedStringSet.Social.communitySetupCreateButton.localizedString)
+//                            .font(.body)
+//                            .fontWeight(.semibold)
+//                            .foregroundColor(Color(.white))
+//                            .padding(.horizontal, 4)
+//                    }
+//                    .padding(.horizontal, 24)
+//                    .padding(.vertical, 6)
+//                    .contentShape(Rectangle())
+//                }
+//                .buttonStyle(.plain)
+//                .frame(height: 40)
+//                .background(Color(viewConfig.theme.primaryColor))
+//                .cornerRadius(8, corners: .allCorners)
+//                .padding(.top, 16)
             }
         }
     }
