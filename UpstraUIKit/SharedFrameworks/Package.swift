@@ -33,18 +33,19 @@ let package = Package(
                 ),
          .binaryTarget(
                     name: "RealmSwift",
-                    url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/RealmSwift.xcframework.zip",
-                    checksum: "428f69c9f1f4e7ca4eabf043b4eb8159d3d7e49bed0161f197883235b7caa9e8"
+                    // Local copy of Amity 4.16.7 RealmSwift (checksum 428f69c9...) with its .swiftinterface files
+                    // rewritten to use `Realm::` module selectors, so Xcode 27 (Swift 6.4) can rebuild them.
+                    path: "LocalBinaries/RealmSwift.xcframework"
                 ),
         .binaryTarget(
                     name: "AmityLiveVideoBroadcastKit",
                     url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmityLiveVideoBroadcastKit.xcframework.zip",
-                    checksum: "dcba919a12a71894a5358984f157a4057ebcef0356396c09f0a0b6b826282add"
+                    checksum: "e7029fc2839851b61c601a4ebc302927ba8d1e8be9a297ee759303fc0a96fc24"
                 ),
         .binaryTarget(
                     name: "AmityVideoPlayerKit",
                     url: "https://sdk.amity.co/sdk-release/ios-uikit-frameworks/4.16.7/AmityVideoPlayerKit.xcframework.zip",
-                    checksum: "0b60677170140c26bdee9af97f2ee574bde1b8d33c889088551c811b4a38d5da"
+                    checksum: "412f9f2895799892971db2008125cb48f6c61893feb54aea9099785b96693293"
                 ),
         .binaryTarget(
                     name: "MobileVLCKit",
